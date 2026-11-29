@@ -1,14 +1,336 @@
 # Changelog
 
-All notable changes to FAIR QuickRisk are recorded here. Versions follow the release
+All notable changes to QuickRisk are recorded here. Versions follow the release
 identity in `fairquickmodel/manifest.json`. The model, schema, calibration, methodology and
 disclaimer versions move with a model release; the application version is tracked separately.
 A published version's meaning is never edited in place.
 
-## [Unreleased] — hardening and documentation alignment
+## [Unreleased] — Rank 1–10 scientific corrections
+
+### Model — CAL-3.3 / PINF-QK-3.3.0 / QKE-2.4.0 (schema 2.4.0)
+
+Baseline `tests/expected/baseline-2.4.0.json` is `437922.61` expected annual loss at seed `20261029`,
+5,000 iterations. The exact headline mean, exact scenario sum and uncertainty conditional mean agree;
+the raw Monte Carlo mean remains disclosed separately for joint-path and Decision Lab reconciliation.
+Historical baselines are unchanged.
+
+- **Frequency identification (Rank 1).** Material-event frequency is constructed on the organisation-level
+  probability scale before conversion to an annual Poisson intensity, and scenario attribution follows the
+  documented one-incident-one-scenario policy.
+- **Determinism and exact means (Rank 2).** The ordinary assessment seed is derived deterministically from
+  the canonical payload, package digest, parameters hash, algorithm version and iteration count. Headline
+  means use exact weighted particle integration; Monte Carlo remains the basis for percentiles, exceedance
+  probabilities and joint paths. Exact primary/secondary component means and mean material frequency are
+  integrated on the same basis, so the displayed frequency × magnitude and primary + secondary identities
+  reconcile instead of mixing exact and sampled estimators.
+- **Loss elicitation (Rank 3).** `qp8Elasticity` is now `1.0`, so the daily disruption-cost anchor enters
+  linearly, and the scenario impact answer is labelled primary operational impact rather than total impact.
+- **Exact sensitivity under the latency budget (Rank 4).** `sensitivity.maxParticles` is `0`: every
+  post-evidence particle is integrated with its exact weight. Request-local pure memoisation and reuse of the
+  current-answer baseline reduced the reference assessment from 42.41s to **19.19s** on this machine (production-default benchmark, measured while the verification suite was also running).
+- **Trace and provenance (Rank 5).** The analyst view exposes the numeric calculation chain and distinguishes
+  externally evidenced, transported, elicited and fixed-assumption components.
+- **Decision Lab component levers (Rank 6).** Decision Lab methodology `2.1` supports `frequency`,
+  `primaryMagnitude`, `secondaryProbability` and `secondaryMagnitude`. Legacy `magnitude` maps once to primary
+  magnitude. Secondary counterfactuals reuse recorded Bernoulli uniforms and latent secondary magnitudes.
+- **Evidence window (Rank 7).** The incident-count evidence schema carries `observationWindowYears` and the
+  updater uses the declared window instead of a silent one-year assumption.
+- **QuickRisk Live framing (Rank 8).** Live methodology `1.1` presents the overlay as short-horizon incident
+  pressure rather than a recomputed annual EAL and reduces telemetry saturation. The API, persistence metadata,
+  smoke test and deployment runbook are aligned with `1.1`; migration `007_live_methodology_1_1.sql` is required
+  before Live saves are enabled.
+- **Calibration labels (Rank 9).** The package reports `reference-fit-checks-passed` and states explicitly
+  that organisation-level predictive validity and the production magnitude chain are not validated.
+- **Release identity (Rank 10).** Model/schema `2.4.0`, calibration `CAL-3.3`, package `PINF-QK-3.3.0` and
+  algorithm `QKE-2.4.0` are aligned; the regenerated baseline is recorded above.
+
+## [Unreleased] — Part A corrections
+
+### Model — CAL-3.2 / PINF-QK-3.2.0 (schema 2.3.0)
+
+Baseline moves from `369572.05` to `379696.44` expected annual loss at seed `20261029`, 5,000
+iterations (`tests/expected/baseline-2.3.0.json`). The move comes from the per-scenario streams: they
+are now derived from `SHA-256(seed|scenario|code|algorithmVersion)` instead of `seed ^ crc32(...)`, so
+every scenario draws from a documented stream. `baseline-2.0.0.json`, `2.1.0.json` and `2.2.0.json` are
+untouched.
+
+- **Variance is reported as its declared parts (M-2).** `portfolio.uncertainty` now carries
+  `aleatoryVariancePerYear`, `epistemicVariance`, `totalVariancePerYear`, `varianceIdentityError`,
+  `varianceMethod` and `weightsBasis`. The law of total variance is asserted on every request and the
+  request fails closed if the parts do not reconcile. A new
+  `QkDistributions::clampedLognormalSecondMoment()` supplies the second moment the split needs.
+- **The exact posterior weights survive resampling (M-3).** `QkBayesianUpdater::update()` returns
+  `weights`, `ancestorIndexes`, `logEvidence`, `supportParticles`, `supportCollapsed` and
+  `observationWindowBasis`. The conditional mean and epistemic spread are computed from the weighted
+  particles, so duplicated ancestors can no longer inflate them, and `distinctParameterDraws` reports
+  the particle set rather than the iteration count.
+- **Monte Carlo error names its estimator (M-3).** `QkPercentile::monteCarloError()` takes
+  `(?float $standardError, int $iterations, float $threshold, string $basis)`, reports `iterations`
+  (not `effectiveDraws`), an `interpretation`, and never marks a duplicated-ancestor sample
+  informative.
+- **The sensitivity no longer depends on request history (M-4).** The process-scoped reference-class
+  cache is gone, the baseline and every option share one weighted integration over a disclosed
+  `particlesUsed` subsample, a same-answer alternative reproduces the baseline exactly, and the factor
+  order has a total tiebreak. `mode` is `fixed-posterior-intervention`.
+- **The lognormal map is monotone (M-8).** Every exponent at or above `log(1.0e307)` returns exactly
+  `1.0e307`, the moments describe the bounded variable instead of returning `INF`, and the sampler,
+  quantile and moments share one contract.
+- **Treatments are evaluated on the latent component (M-9).** Decision Lab applies the factor to the
+  pre-clamp severity the simulation recorded, so the counterfactual is `clip(f·X)`; when only the
+  capped value exists the response says so (`latentBasis`). Each `(treatment, lever)` owns a
+  `SHA-256`-derived stream.
+- **Replay identity covers the whole package (M-10).** `packageDigest` hashes every manifest file and
+  is verified at load; `parametersHash`, `algorithmVersion`, `rngStreams` and `digestScope` travel with
+  the response; `replayDigestExact` is an unrounded SHA-256 of the deterministic subset.
+
+Not in this release: the M-1 identification redesign, the M-6 scenario-attribution model, the M-7
+elicitation redesign and M-5 production predictive validation. They remain open in
+`requirements/MODELIMPROVEMENTS5.md`.
+
+### Model — CAL-3.1 / PINF-QK-3.1.0 (schema 2.2.0)
+
+This release closes the defects recorded in `requirements/MODELIMPROVEMENTS5.md` (D-1…D-18). It
+moves the assessment numbers, so it carries its own baseline: `369572.05` expected annual loss at
+seed `20261029`, 5,000 iterations (`tests/expected/baseline-2.2.0.json`), against `363760.88` for
+CAL-3.0. The exported particles are unchanged — the first medium-class particle still has
+`attackRate 0.7709577782799434` — because the retired fields are still consumed in their original
+order.
+
+- **The secondary-loss probability is centred correctly (D-1).** `SLEF = logistic(c + w·ε)` where `c`
+  solves `E[logistic(c + w·ε)] = q_base` on a deterministic normal-probability grid. The previous
+  `−σ²/2` term is the *lognormal* correction; inside a logistic transform it shifts the level and does
+  not centre the transformed variable.
+- **An Unknown answer now widens dispersion instead of moving the level (D-2).** The widening factor
+  multiplies `w`, not the clamped base probability. Measured before: Unknown mean `0.41977`/sd
+  `0.08487` against known mean `0.43797`/sd `0.08573` — the level moved and the spread did not.
+- **The packaged reference severity and primary share are retired (D-12).** No runtime path priced
+  `severityMu`, `severitySigma` or `primaryShare`, so the package no longer carries them. The draws
+  are still consumed so every rate, weight and offset is byte-identical.
+- **The severity check is currency-consistent and scores observations (D-9/D-10).** The reported micro
+  error was `0.15456`, exactly `ln(1/0.85679)`; the fit error is `0.05215`. Supplied observations are
+  scored instead of being accepted and ignored.
+- **Monte Carlo error is its own block (D-16).** `statistics.monteCarlo` and `portfolio.monteCarlo`
+  report `relativeError`, `threshold`, `basis` and `informative`, so precision is not confused with
+  the epistemic spread.
+- **Numerical and decision corrections.** Zero-dispersion lognormal draws return `exp(mu)` and share
+  one saturation contract (`1.0e307`) with the quantile function (D-8); resampling never emits a
+  zero-weight ancestor (D-6); a zero predicted material rate with a positive count fails closed (D-7);
+  the sensitivity ordering key ignores unpriced fields (D-11); reference-class alternatives are
+  reconditioned on the same evidence and cached by particle content (D-13/D-14); a wrong-length loss
+  series raises (D-17); a zero secondary probability no longer charges the clamp floor in the legacy
+  analytic path (D-3); a zero-effect treatment cannot degrade its overlap group (D-4); and a clamp
+  reached by a treatment reaches the aggregate warning (D-5).
+- **The legacy analytic path (D-3)** now multiplies the secondary expectation by its occurrence
+  probability *after* the component clamp, so `q = 0` contributes exactly zero.
+
+### Decision Lab and diagnostics — audit P2-1, P1-15, P1-6, P2-2, P2-4
+
+The loss distribution is unchanged by the items below on their own; the number move in this release
+comes from CAL-3.1 above.
+
+- **Overlap credit no longer depends on a treatment's name (P2-1).** Within a mechanism group the
+  treatment with the largest *realised* effect in each simulated year now takes full credit, and every
+  further overlapping treatment adds only `sameGroupIndependentCoverage` of its own effect. The
+  previous rule gave full credit to whichever identifier sorted first, so renaming a treatment could
+  change a published recommendation. `tests/decision_custom.test.php` pins the invariance directly.
+- **A magnitude treatment re-applies the component clamp (P1-15).** Each declared loss component is
+  scaled and then clipped to `sampling.clamps.lossMagnitude`, so a treated draw cannot leave the range
+  the untreated draw was confined to; a component that reaches a bound sets `clampBound`. Each scenario
+  now states `magnitudeAppliesTo` and `kappaBasis` (`simulated-mean` on the posterior path,
+  `analytic-expected-value` on the legacy path), so the two paths cannot be read as the same estimate.
+- **Sensitivity is stratified, and a class change is a reassessment (P1-6/P1-7).** The 48-point
+  subsample is ordered by each draw's summed log-space offsets instead of being index-spaced, so it
+  spans the particle distribution. Alternatives to the employee-count question (`QP9`) are evaluated on
+  each class's own particles rather than by re-weighting the current class — measured previously as an
+  identical `406923.39` for `LT10M` and `GT1B`. The block declares `mode` and
+  `referenceClassAlternatives`.
+- **Predictive width is disclosed, not scored (P2-2).** `confidence.distributionWidth` reports the
+  coefficient of variation, the band and the configured penalty that is *withheld*; the score no longer
+  drops by 8 or 15 for a volatile risk, because volatility is a property of the exposure rather than of
+  the answers. Consequence: the overall confidence score for the regression fixture moves `70 → 85`
+  (the provisional cap still holds the level at Medium).
+- **Overflow is saturated, not censored.** A lognormal draw whose exponent exceeds the float range
+  saturates instead of collapsing to its central value, and `poissonQuantile` rejects `p = 1` instead
+  of returning its search limit. The Poisson callers already pass uniforms on `[0, 1)`. CAL-3.1 set
+  the shared bound to `1.0e307` and made the sampler continuous in `sigma`.
+- **Hygiene.** `__pycache__`/`*.pyc` are ignored, the stray byte-code files and five trailing blank
+  lines are gone, and `docs/README.md` no longer lists the two removed application-logic documents.
+
+### Model — CAL-3.0 / PINF-QK-3.0.0 (schema 2.1.0)
+
+- **The reference class is selected by employee count, not revenue.** A new required question, `QP9`,
+  offers the DSIT employee bands (1–9, 10–49, 50–249, 250–999, 1,000+). The published prevalence and
+  cost evidence is reported by employee count, so mapping annual revenue onto a headcount class was an
+  unstated crosswalk that selected the wrong published evidence for many organisations (audit P0-1).
+  Revenue (`QP1`) is retained as economic scale and as the fallback disruption-cost anchor only.
+  `UNKNOWN` selects the `unknown` reference class, which widens the distribution instead of guessing.
+- **Schema 2.1.0** adds the required answer; a request without `QP9` is rejected, and an `UNKNOWN`
+  answer is accepted because the question allows it.
+- **No model number moved.** Because the class boundaries and particles are unchanged, the regression
+  baseline is identical to the CAL-2.6 baseline (`363760.88` expected annual loss at seed `20261029`,
+  5,000 iterations); the new file is `tests/expected/baseline-2.1.0.json` only because the model version
+  in the envelope changed. This is deliberate: identification is changed first, so a later rate change
+  can be attributed to the calibration step that caused it.
+- The regression fixture now states `QP9` explicitly; without it the fixture would select the unknown
+  class and move every baseline number.
+
+### R3 — scenario attribution (stage 1 of 4)
+
+- **The portfolio sum now states why it is a sum.** `content.json` publishes
+  `portfolioAttribution` (policy `mutually-exclusive-accounting-scenarios`) and the loader rejects a
+  model whose content omits the policy or its statement. The response echoes it as
+  `portfolio.attribution`, for the posterior and legacy engines alike, and the executive summary renders
+  it beside the joint-percentiles note. The rule: an incident is attributed to exactly one scenario by
+  how it was realised, and a cost already recorded under one scenario is not recorded again under
+  another. This closes the audit's P0-7 (the five scenarios mix outcome and attack-vector definitions,
+  so additivity needs a stated rule, not an implied one). No number changed.
+- **Attribution is tested, not assumed:** three new tests pin the policy in the model, in the posterior
+  response and in the legacy response (`tests/attribution.test.php`).
+
+R3 continues in three further stages, each with its own version and delta table, because each changes
+either the payload schema, every rate, or the validation status: (2) the employee-size question and
+reference-class selection, (3) direct loss-event frequency replacing `prevalence × materiality`, with the
+materiality prior demoted to provenance, (4) production-matched predictive validation, honest validation
+status, and the sensitivity redesign. Stage 2 and 3 change every published rate, so they cannot share a
+release with a diagnostics change and still be attributable.
+
+### Model — CAL-2.6 / PINF-QK-2.5.0
+
+- **The secondary-loss probability carries the uncertainty its band declares.** Each particle now
+  applies its own logit offset, `q = logistic(logit(q_base) + ε − σ²/2)` with `ε ~ N(0, σ²)` and
+  `σ = 0.35` from `reference-classes.json`, so the declared band is no longer collapsed to a mode.
+  Measured for S1 over 200 particles: range `0.2136–0.7202`, mean `0.4391`, 193 distinct values.
+  The `−σ²/2` term keeps the expected probability at `q_base`.
+- **Every configured secondary-loss modifier applies.** The runtime previously applied only the first
+  modifier that targeted the probability, so the supplier band was ignored. Measured S4 mean SLEF:
+  `0.2149` (QP5 `LOW`), `0.2838` (`MODERATE`), `0.5546` (`EXTREME`) — previously `0.35` for all three.
+- **Primary-only answers no longer move consequential loss.** Secondary magnitude is built from the
+  anchor before the primary-loss modifiers. Measured: the secondary lognormal `mu` is identical
+  (`12.548977`) for QP2 `LOW` and `EXTREME`, while the primary `mu` moves `12.889523 → 13.870352`.
+- **The legacy analytic expectation describes the chain the sampler draws.** It rebuilds the
+  sigma-floored lognormal product and multiplies by the mean of the relative modifier chain instead of
+  integrating triangular products the simulation never draws. Measured gap against the sampler with
+  two active modifiers: `145710.82` against `142299.45`, about `2.3%`. The residual
+  `E[clamp(X·C)]` approximation is disclosed.
+- **One treatment-effect distribution per comparison.** A custom treatment whose effect is not in the
+  package now draws Beta-PERT, like a curated treatment, instead of a triangular sample.
+- **The posterior particles are unchanged.** The new offsets come from an independent RNG stream
+  (`seed ^ 0x5EC0`), so every existing frequency, materiality and severity draw is byte-identical
+  (verified by hashing the first 25 particles of all six classes before and after regeneration).
+  The package version moves to `PINF-QK-2.5.0` and the calibration to `CAL-2.6`.
+- **The regression baseline moved `-5.1%`** (`383294.87` → `363760.88` expected annual loss at seed
+  `20261029`, 5,000 iterations) and `tests/expected/baseline-2.0.0.json` was regenerated deliberately
+  with the release, as the generator requires.
+
+### Model — CAL-2.5 / PINF-QK-2.4.0 / parameters schema 1.5.0
+
+- **Scenario rates are normalised by the draw's own answer-free denominator.** Each scenario's
+  material-event rate is the documented frequency scale, the likelihood factor, the scenario weight,
+  the draw's own log-space offset and the profile exposure answer, divided by the same draw's
+  answer-free denominator. At the neutral configuration the five rates therefore add up to the
+  reference organisation rate on every draw (`Σ λ_s / attackRate = 1.000000000000`); the previous
+  arithmetic-mean scaling let the total drift between `0.42x` and `2.06x` of the reference rate
+  across draws. The denominator carries no answer, so the *reference allocation* is answer-free and
+  QP3/QP5 remain scenario-local (pinned by the behaviour tests), but an arbitrary answer set is
+  **not** total-preserving: an answer changes its own numerator and therefore every other
+  normalised share. Measured with one Unknown likelihood answer in the medium class, the per-draw
+  total factor moves by up to `0.51` while the 2,000-particle aggregate portfolio ratio is
+  `0.997381` (`server/includes/posterior_engine.php`).
+- **Unknown-likelihood widening is mean-preserving for the scenario multiplier:** `δ' = k·δ −
+  (k² − 1)·s²/2` with `k` and `s` from the versioned package. Because the widened numerator is then
+  divided by the shared random denominator, the level is preserved only in expectation: the
+  measured S1 mean-rate ratio moved from `1.157` to `0.984991` and the aggregate portfolio ratio to
+  `0.997381`, not to exactly 1 on every draw.
+- **Poisson inverse-CDF quantile fixed for large rates.** The recurrence started at `exp(-λ)`,
+  which underflows above `λ ≈ 745`, and the loop then returned its own search limit as if it were
+  a count (`1109` for `λ = 750`, `1410` for `λ = 1000`). It is now centred on the mode and
+  normalised, and returns the exact quantile (`750`, `1000`) or raises
+  (`server/includes/distributions.php`, `tests/distributions.test.php`).
+- **Both loss components are clipped at both documented bounds** in the posterior engine, matching
+  the legacy engine, and `clampedPrimaryCount` / `clampedSecondaryCount` are reported. The private
+  posterior lognormal sampler was deleted in favour of the shared one.
+- **The evidence update now uses the rate it predicts with.** The Poisson likelihood is evaluated
+  on the allocated material-event rate instead of `attackRate × materiality`, and the metadata
+  reports `effectiveSampleSize`, `uniqueParticles`, `degenerate`, `likelihoodRateBasis` and
+  `observationWindowYears` (`server/includes/bayesian_updater.php`).
+- **Sensitivity is evaluated on the post-evidence particles** with the documented clamps, on a
+  48-point index-spaced subsample reported as `drawsUsed`. The baseline therefore approximates the
+  simulated mean rather than integrating the whole particle set: it is not exact, and the gap
+  depends on the configuration (measured at 2,000 iterations with the test profile,
+  `395729.07` against a simulated mean of `371441.12`, about `6.5%`). Previously evidence counts `0`
+  and `1000` produced an identical baseline.
+- **Legacy modifier chain fixed.** `modifierRelative['primaryLoss']` merged the loss-magnitude
+  modifiers a second time, so every QP2/QP6 modifier was sampled twice and its effect squared
+  (measured chain length `4` for two modifiers); secondary loss no longer reuses the primary
+  factor, and sampled susceptibility is clamped to its documented range.
+- **Response contract additions (all optional):** `meta.replayDigest`, `meta.volatileFields`,
+  `meta.distinctParameterDraws`, `meta.dependenceModel`, `meta.rng`,
+  `scenario.severitySummaryTruncated`, `statistics.expectedSecondaryLossFrequency`,
+  `statistics.expectedSecondaryLossPerSecondaryEvent`, `statistics.clampedPrimaryCount`,
+  `statistics.clampedSecondaryCount`, `sensitivity.drawsUsed`,
+  `sensitivity.includesSecondaryLoss`, `sensitivity.ignoresEvidence`. The frontend schema and
+  types mirror them, and the scenario panel discloses a truncated severity summary.
+- **Calibration provenance:** the likelihood factors are now the measured band ratios
+  (`0.099979 / 0.299938 / 1 / 2.499688 / 5.999584`); the previous `6.01` was a transcription
+  error. Treatment effects are Beta-PERT draws on the declared support (privileged MFA previously
+  spanned `0.1506–0.6296` against a declared `0.20–0.50`). `CRPS` uses the sorted closed form.
+- **Load-time validation** now enforces the dispersion multiplier, the sigma floor, clamp
+  ordering, engine-limit ordering and the Monte Carlo error threshold, and
+  `tools/validate-model.php` asserts that `parameters.json` names the package and draw count that
+  are actually active.
+
+### R1 — diagnostics, identity and fail-closed switching
+
+No model number changes; the response says more, and silently substituting a different estimator is
+no longer possible.
+
+- **An invalid inference package fails closed.** With the new `inferenceFallback` setting (`'error'`
+  by default) an enabled-but-invalid package raises `QkModelException`, which the handler maps to
+  `503 MODEL_UNAVAILABLE`. The legacy engine answers a different question (annualised exposure, not
+  realised annual totals), so it is now reachable only when a deployment sets
+  `inferenceFallback = 'legacy'` or `inferenceEnabled = false`
+  (`server/includes/risk_engine.php`, `server/includes/inference_repository.php`,
+  `server/includes/config.php`).
+- **The response states which engine produced it.** `meta.engine` is
+  `posterior-reference-class` or `legacy-heuristic`; `meta.evidenceStatus` is
+  `reference-posterior`, `evidence-updated`, `evidence-incompatible` or `not-applicable`; and
+  `meta.inference` now carries `fallbackPolicy` and a stable `loadError` code (`''` when usable, so
+  no exception text or filesystem path is published). The executive summary renders a warning for
+  the legacy engine and a danger alert when the supplied evidence collapsed the posterior.
+- **A supplied zero material rate is authoritative.** The likelihood no longer falls back to
+  `attackRate × materiality` when the supplied rate is exactly zero, and a supplied rate array must
+  contain one finite, non-negative value per draw; anything else is rejected
+  (`server/includes/bayesian_updater.php`).
+- **Degeneracy is scale-free.** An absolute `ESS < 30` rule mislabels a single-particle call as
+  degenerate (ESS is always 1 for one particle), so the disclosure now compares the effective sample
+  with the number of particles supplied: `effectiveSampleSizeShare < 0.05` sets `degenerate`,
+  `lowEffectiveSampleSize` and `evidenceStatus = evidence-incompatible` together. The share is
+  reported as `effectiveSampleSizeShare`.
+- **The replay digest now covers the input and the numbers.** It hashes the validated profile and
+  scenario answers, the evidence count, the seed, the iteration count, the engine and evidence
+  status, the versions and package hash, the distinct-particle count, and the rounded portfolio and
+  per-scenario statistics including threshold probabilities and the uncertainty decomposition
+  (`server/includes/posterior_engine.php`, new `server/includes/canonical_json.php`). It is still a
+  replay tripwire, not a whole-response checksum: histogram bins, confidence reasons, driver
+  narratives and the sensitivity factor list are excluded and documented as such.
+- **Uncertainty is reported as four separate quantities** (`portfolio.uncertainty`): the conditional
+  mean `E[L | D]` over weighted **distinct** particles, the epistemic standard deviation and P10/P90
+  of that conditional mean, the posterior-predictive mean, and the Monte Carlo standard error of the
+  reported mean. `meta.distinctParameterDraws` is now the number of genuinely distinct particles
+  (computed by hashing each selected draw), not the iteration count.
+- **Frontend mirrors the contract:** `engine`, `evidenceStatus`, `fallbackPolicy`, `loadError` and
+  `uncertainty` are typed and validated (`frontend/src/domain/results.ts`,
+  `frontend/src/validation/schemas.ts`).
 
 ### Changed
 
+- The likelihood question now asks **how likely** it is that the scenario would be attempted or
+  contacted in a typical 12 months, which matches the five qualitative answers it offers (very
+  unlikely … very likely) instead of reading as a request for a count. Its help text states that
+  each word maps to a range of attempts per year that the model adjusts for the organisation
+  profile. The threat-event-frequency interpretation, the "before considering controls"
+  instruction and every model value are unchanged (`fairquickmodel/scenarios.json`,
+  `fairquickmodel/questions.json`, `frontend/public/methodology.html`).
 - The user-facing label for the model's expected loss is now **"indicative annual exposure"**.
   The JSON field `expectedAnnualLoss` and the technical "posterior-predictive annual total" label
   are unchanged; this is a labelling clarification, not a different quantity.
@@ -36,6 +358,84 @@ A published version's meaning is never edited in place.
 
 ### Fixed
 
+- **Subresource Integrity injection no longer parses HTML with a regular expression** (CodeQL
+  `js/bad-html-filtering-regexp`). The build matched `<script>`/`<link>` start tags with
+  `/<(script|link)\b([^>]*)>/g`, which stops at the first `>` anywhere inside the tag: an attribute
+  value containing `>` (a data URI or a query string) truncated the match and the `integrity`
+  attribute could be spliced into the middle of the document. Both the plugin and the deployment
+  verifier now use an explicit single-pass tag scanner that skips comments, doctypes, processing
+  instructions and end tags, and honours both quote styles
+  (`frontend/shared/htmlTags.ts`, `frontend/vite.config.ts`, `tools/verify-live-headers.mjs`, with
+  regression tests in `frontend/tests/html-tags.test.ts`). The same defect existed in the CSP
+  renderer, which extracted inline `<style>` blocks with `#<style\b[^>]*>(.*?)</style>#is` and would
+  therefore hash the wrong text when a `<style>` attribute contained `>`; it now uses
+  `qk_html_style_blocks()` (`tools/render-apache-policy.php`), and the published policy's hashes are
+  unchanged. No dependency was added, and the built HTML still carries `integrity="sha384-…"` on
+  every same-origin script and stylesheet, which the security-header test recomputes from the served
+  files.
+- CAL-2.3 restores the FAIR secondary-loss decomposition in the active engine. Every material
+  event previously carried a deterministic consequential share (`severity × (1 − primaryShare)`),
+  so a secondary loss was certain and the reported "secondary-loss occurrence rate" was really the
+  probability of at least one event; the documented `secondaryLossProbability` and
+  `secondaryLossMultiplier` existed only in the legacy fallback. Each material event now makes an
+  independent Bernoulli secondary-event draw (SLEF, scenario prior × the sensitive-information
+  answer) followed by an independent secondary magnitude (SLM, the scenario multiplier applied to
+  the damped anchor and moment-matched to a lognormal). The primary loss is the whole sampled
+  severity, the expected event magnitude is `E[primary] + SLEF × E[SLM]`, and the drivers report
+  SLEF next to the consequential magnitude. For a €10–50M organisation answering Possible /
+  Significant with a LT25K daily cost, ransomware exposure moves from €13.8k to €22.3k and the
+  portfolio from €49.5k to €77.3k (`posterior_engine.php::simulate()`, `scenarioParameters()`,
+  `secondaryLossMagnitude()`, `secondaryLossProbability()`).
+- The legacy loss-magnitude product was mode-matched (`mu = mu_A + ln(mode_B)`), which understated
+  the mean by mode/mean of the impact factor (about 13–21% depending on the band).
+  `QkDistributions::triangularProductToLognormalParameters()` now matches the exact product moments
+  (`E[AB] = E[A]E[B]`, `Var(AB) = VarA·VarB + VarA·E[B]² + VarB·E[A]²`), and
+  `FairEngine::buildLognormalProduct()` uses it.
+- The per-event severity tail was thinner than the evidence supports: the damped anchor and the
+  impact band combined to a lognormal sigma near 0.5. `sampling.lossMagnitudeSigmaFloor` (0.75) is
+  now declared in `parameters.json` and applied by both engines, so P90 and high-threshold
+  exceedance are not structurally understated. The floor is mean-preserving for the **unclipped**
+  lognormal, and it lowers the median while raising the upper tail (measured at a €1m mean:
+  P50 `882496.90` → `754839.60`, P90 `1674937.38` → `1973707.34`, mean unchanged at `1000000`).
+  The engines clamp each component, so the mean is only unchanged while neither clamp binds: with a
+  €200m mean against the €500m cap it falls from `197970625.34` to `187866922.85`.
+- `QkBayesianUpdater::logFactorial()` duplicated the cached `QkDistributions::logFactorial()`;
+  the updater now delegates to the cached implementation.
+- CAL-2.2 completes the CAL-2.1 magnitude correction. Three defects combined to keep a
+  €10–50M organisation's ransomware exposure in the low thousands even after a Possible answer:
+  (1) `qp8Elasticity` (0.25) and `qp8ReferenceDailyCostEUR` (200,000) were exported in every
+  inference package but read by no runtime line, so the daily-cost anchor entered the severity
+  linearly and one bottom-band answer collapsed the per-event magnitude (LT25K → €28k instead of
+  the damped €103k-equivalent anchor); (2) the active posterior engine ignored
+  `scenarioScaling.impactScale`, so ransomware had no documented severity advantage over DDoS
+  (S1 vs S5 differed only by a random ±25% log offset); (3) an Unknown anchor skipped the
+  organisation-size modifier that the legacy engine applies, so *skipping* QP8 priced a 10–50M
+  organisation 37× above answering it. `posterior_engine.php::lossMagnitude()` now enters the
+  anchor with the published elasticity (`mu = ln(ref) + e·(ln(anchor_mean) − ln(ref))`,
+  `sigma = e·sigma_anchor`), `impactMultiplierLognormal()` applies the impact scale, and the
+  fallback band is scaled through `QkModifiers::TARGET_ANCHOR_FALLBACK`. The same organisation now
+  prices at €13.8k (ransomware, LT25K) and €49.5k portfolio instead of €1.6k / €7.4k, and an
+  Unknown anchor stays within 3× the lowest reported band instead of 37× (`tests/`,
+  `tests/expected/baseline-2.0.0.json` regenerated).
+- The posterior engine reported `expectedEventSeverity` by accumulating *annual* totals and
+  dividing by iterations, so the per-event severity input summary showed the expected annual loss
+  (€1.5k) under a per-event label instead of the true per-event mean (€28.4k), and Decision Lab
+  `inputExpectations.lossMagnitude` inherited the same figure. Severity is now accumulated per
+  material event with an event count, and the reported mean equals the annual mean divided by the
+  material-event rate (`posterior_engine.php::simulate()`, `posteriorInputSummaries()`).
+  (median €127–€450), so a €10–50M organisation answering Possible for ransomware saw roughly
+  €250–€1,000 of expected annual loss while the legacy engine, using the documented definition,
+  returned €54,000. Loss magnitude now follows `parameters.impactMultiplier`: the daily
+  disruption-cost anchor multiplied by the impact-answer band and moment-matched to a lognormal
+  (CAL-2.1 / METH-2.1). An Unknown impact answer keeps the middle band's centre and only widens
+  the range, preserving the CAL-1.2 correction.
+- `QkInferenceRepository::draw()`, `drawCount()` and `referenceClassModel()` re-mapped a
+  reference-class name through `referenceClass()`, which only understands QP1 size codes. Every
+  organisation therefore silently used `posterior-unknown.json` and the revenue answer had no
+  effect on the result. Fixed, with two regression tests that fail on the old behaviour.
+- The regression baseline, the Decision Lab appetite fixture (a hard-coded €600 limit) and two
+  tolerance assertions were recording the collapsed posteriors; they now derive from the model
+  or from the documented sampling error.
 - Rebuilt `frontend/dist` so the served bundle embeds FAIR-QK-2.0; the previous stale bundle caused
   "The request does not match the active model version" at calculation time.
 - Social and link previews now use a purpose-built 1200×627 (1.91:1) card,
@@ -85,7 +485,9 @@ A published version's meaning is never edited in place.
 ### Changed
 
 - Model identity moved to `FAIR-QK-2.0` / `2.0.0`, calibration `CAL-2.0`, methodology `METH-2.0`
-  and disclaimer `DISC-2.0`. Historical 1.x records keep their original identifiers.
+  and disclaimer `DISC-2.0`. Historical 1.x records keep their original identifiers. The 2.0.0
+  release was later re-issued as CAL-2.1 / METH-2.1 when the loss-magnitude construction was
+  corrected (see Unreleased).
 - Scenario-level simulation uses independent random streams, while parameter draws remain shared;
   changing one scenario's answers no longer changes another scenario's simulation noise.
 - Sensitivity is recomputed across posterior draws instead of an analytic legacy-band helper.

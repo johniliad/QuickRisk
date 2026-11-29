@@ -5,7 +5,7 @@ declare(strict_types=1);
 /**
  * Licence compliance.
  *
- * FAIR QuickRisk is Apache-2.0, and its compiled bundle contains third-party code
+ * QuickRisk is Apache-2.0, and its compiled bundle contains third-party code
  * whose licences require their notices to travel with it. These tests pin the parts
  * that a release must not lose:
  *
@@ -43,7 +43,7 @@ return [
         $root = qk_test_repository_root();
         $notice = (string) file_get_contents($root . '/NOTICE');
 
-        assertContains('FAIR QuickRisk', $notice, 'NOTICE must name the work');
+        assertContains('QuickRisk', $notice, 'NOTICE must name the work');
         assertContains('Copyright 2026', $notice, 'NOTICE must state the copyright holder and year');
         assertContains('Apache License, Version 2.0', $notice, 'NOTICE must reference the licence');
         assertContains('THIRD-PARTY-NOTICES.txt', $notice, 'NOTICE must point at the attribution file');

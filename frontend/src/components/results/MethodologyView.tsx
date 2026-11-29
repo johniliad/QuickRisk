@@ -46,16 +46,19 @@ export function MethodologyView() {
               same control is never counted twice.
             </p>
             <p className="m-0">
-              Likelihood and impact answers apply declared, uncertain multipliers to a Bayesian reference-class
-              posterior. The server simulates {version.defaultIterations.toLocaleString('en-GB')} years per scenario:
-              each year draws a Poisson count of material-loss events and a severity for every event, and summarises
-              the resulting annual total losses.
+              Likelihood and impact-duration answers apply declared multipliers to a Bayesian reference-class
+              posterior. The server jointly simulates {version.defaultIterations.toLocaleString('en-GB')} years:
+              scenarios share each posterior draw, each scenario-year draws a Poisson count of material-loss events
+              and a severity for every event, and annual totals are summarised both per scenario and as a joint
+              portfolio.
             </p>
             <p className="m-0">
-              Organisation-profile answers act as uncertain modifiers on frequency, materiality or severity. An
-              Unknown scenario answer retains the reference posterior rather than inventing a synthetic mixture; it
-              lowers the input-confidence rating without shifting the central assumption. An optional material-loss
-              event count can update the shared posterior through a Poisson likelihood.
+              The active posterior engine applies organisation-profile modifiers at their central modes rather than
+              sampling the legacy triangular ranges. An Unknown likelihood answer keeps the reference rate as its centre
+              and widens its dispersion in a mean-preserving form rather than inventing a synthetic mixture; it lowers
+              the input-confidence rating without deliberately shifting the expected rate. An optional material-loss event count can reweight the shared posterior particles
+              through a reliability-weighted Poisson power likelihood. Headline annual exposure is integrated exactly over the weighted
+              particles; the simulated mean is disclosed as a numerical check.
             </p>
           </CardContent>
         </Card>
@@ -134,7 +137,7 @@ export function MethodologyView() {
 
         <section className="grid gap-3" aria-labelledby="out-of-scope-heading">
           <h2 id="out-of-scope-heading" className="m-0 text-section font-semibold text-heading">
-            Explicitly out of scope in v1
+            Explicitly out of scope
           </h2>
           <ul className="m-0 grid max-w-[52rem] gap-1 pl-5">
             {outOfScope.map((item) => (
@@ -159,6 +162,15 @@ export function MethodologyView() {
               </li>
             ))}
           </ul>
+          <p className="m-0 max-w-[52rem] text-small">
+            <a className="text-accent-strong underline" href={`${import.meta.env.BASE_URL}evidence-atlas.json`}>
+              Open the machine-checkable evidence atlas
+            </a>{' '}
+            <span className="text-muted">
+              for source roles, permitted and prohibited uses, observation windows, populations,
+              transportability limits and evidence-file hashes.
+            </span>
+          </p>
           <p className="m-0 max-w-[52rem] text-micro text-muted">
             {positioning.attribution.before}
             <a className="text-accent-strong underline" href={positioning.attribution.url}>
@@ -179,7 +191,7 @@ export function MethodologyView() {
             <li>Calibration version: {version.calibrationVersion}</li>
             <li>Methodology version: {version.methodologyVersion}</li>
             <li>Disclaimer version: {version.disclaimerVersion}</li>
-            <li>Default simulation: {version.defaultIterations.toLocaleString('en-GB')} iterations per scenario</li>
+            <li>Default simulation: {version.defaultIterations.toLocaleString('en-GB')} joint simulated years</li>
             <li>Retention mode: {version.retentionMode}</li>
           </ul>
         </section>

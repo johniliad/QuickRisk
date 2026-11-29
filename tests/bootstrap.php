@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — test bootstrap.
+ * QuickRisk — test bootstrap.
  *
  * Points the application at the repository copy of the authoritative model and at
  * the test configuration override, then loads the application includes.

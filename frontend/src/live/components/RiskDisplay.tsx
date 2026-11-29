@@ -27,7 +27,7 @@ export function RiskDisplay({
   scenarioName: string;
   live?: boolean;
 }) {
-  const delta = result.realTimeEal - result.baselineEal;
+  const delta = result.realTimeEal - result.baselineShortHorizonExposure;
   const deltaLabel = `${delta >= 0 ? '+' : '−'}${formatMoney(Math.abs(delta), symbol)}`;
   const isAnalyst = useViewModeStore((state) => state.mode) === 'analyst';
 
@@ -66,33 +66,35 @@ export function RiskDisplay({
             <div className="rounded-control border border-border p-3">
               <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-muted">Telemetry score</dt>
               <dd className="m-0 text-[1.35rem] font-semibold text-heading">{result.telemetryScore.toFixed(1)}</dd>
-              <p className="m-0 text-micro text-muted">Capped at 100.</p>
+              <p className="m-0 text-micro text-muted">Soft-capped toward 100.</p>
             </div>
             <div className="rounded-control border border-border p-3">
-              <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-muted">Baseline EAL</dt>
+              <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-muted">Baseline EAL (annual)</dt>
               <dd className="m-0 text-[1.35rem] font-semibold text-heading">
                 {formatMoney(result.baselineEal, symbol)}
               </dd>
-              <p className="m-0 text-micro text-muted">From the QuickRisk quantitative model.</p>
+              <p className="m-0 text-micro text-muted">Annual figure from the QuickRisk quantitative model.</p>
             </div>
             <div className="rounded-control border border-accent-strong/40 bg-accent-soft p-3">
-              <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-muted">Real-Time EAL</dt>
+              <dt className="text-micro font-semibold uppercase tracking-[0.08em] text-muted">{result.shortHorizonDays}-day exposure overlay</dt>
               <dd className="m-0 text-[1.35rem] font-semibold text-accent-strong">
                 {formatMoney(result.realTimeEal, symbol)}
               </dd>
               <p className="m-0 text-micro text-muted">
-                Overlay {deltaLabel} versus baseline ({result.mitigationFactor.toFixed(3)} mitigation factor).
+                {result.shortHorizonDays}-day baseline {formatMoney(result.baselineShortHorizonExposure, symbol)}; SOC effect {deltaLabel} ({result.mitigationFactor.toFixed(3)} mitigation factor).
               </p>
             </div>
           </dl>
         ) : (
           <div className="rounded-control border border-accent-strong/40 bg-accent-soft p-3">
             <p className="m-0 text-micro font-semibold uppercase tracking-[0.08em] text-muted">Exposure</p>
-            <p className="m-0 text-[1.35rem] font-semibold text-heading">
-              {formatMoney(result.baselineEal, symbol)} → {formatMoney(result.realTimeEal, symbol)}
+            <p className="m-0 text-[1.1rem] font-semibold text-heading">
+              Annual baseline {formatMoney(result.baselineEal, symbol)} · {result.shortHorizonDays}-day overlay{' '}
+              {formatMoney(result.realTimeEal, symbol)}
             </p>
             <p className="m-0 text-micro text-muted">
-              Current controls change exposure by {deltaLabel} versus the baseline.
+              The annual baseline is first prorated to {formatMoney(result.baselineShortHorizonExposure, symbol)} for{' '}
+              {result.shortHorizonDays} days; the SOC multiplier then changes that prorated amount by {deltaLabel}.
             </p>
           </div>
         )}

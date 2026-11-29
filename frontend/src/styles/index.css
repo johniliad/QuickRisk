@@ -1,7 +1,7 @@
 @import "tailwindcss";
 
 /*
- * FAIR QuickRisk design tokens.
+ * QuickRisk design tokens.
  *
  * Derived from the current iliadis.net visual system so that QuickRisk reads as a
  * first-party tool: restrained executive/technology presentation, strong
@@ -130,6 +130,38 @@
 
   .qk-skip-link:focus {
     transform: translateY(0);
+  }
+}
+
+
+/* Monte Carlo waiting visual: deterministic bars only; it decorates the wait state and does not
+   represent live progress because the server calculation is a single stateless request. */
+@keyframes qk-mc-pulse {
+  0%, 100% {
+    transform: scaleY(0.35);
+    opacity: 0.42;
+  }
+  45% {
+    transform: scaleY(1);
+    opacity: 1;
+  }
+}
+
+.qk-mc-bar {
+  display: block;
+  width: 0.45rem;
+  height: 3rem;
+  border-radius: 999px;
+  background: linear-gradient(180deg, var(--color-accent), var(--color-accent-strong));
+  transform-origin: bottom;
+  animation: qk-mc-pulse 1.45s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .qk-mc-bar {
+    animation: none;
+    opacity: 0.75;
+    transform: none;
   }
 }
 

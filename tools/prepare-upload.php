@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — assemble an upload tree for the manual cPanel/FTP deployment.
+ * QuickRisk — assemble an upload tree for the manual cPanel/FTP deployment.
  *
  * Usage:
  *   php tools/prepare-upload.php [--out=DIR] [--append-beta-gate] [--secret-file=PATH] [--force]
@@ -193,8 +193,9 @@ echo "Upload it with cPanel File Manager:\n";
 echo "  1. Open that folder and upload its CONTENTS into ~/public_html/quickrisk/,\n";
 echo "     overwriting existing files. Include the .htaccess that is inside it.\n";
 echo "  2. Never upload server/.htaccess, requirements/, docs/, quickrisk-config/ or\n";
-echo "     fairquickmodel/. The first is the fail-closed stub; the rest must stay out\n";
-echo "     of the web root. Model changes go separately to ~/fairquickmodel/.\n";
+echo "     fairquickmodel/ into the web root. The first is the fail-closed stub;\n";
+echo "     the rest must stay private. Upload the repository's fairquickmodel/\n";
+echo "     contents separately to ~/fairquickmodel/ outside public_html.\n";
 echo "  3. Do NOT delete .well-known/ on the server: Let's Encrypt writes the renewal\n";
 echo "     challenge there, and the policy deliberately leaves it reachable.\n";
 echo "  4. Delete this folder when the upload is done: its .htaccess contains the\n";
@@ -208,7 +209,7 @@ exit(0);
 function qk_upload_usage(): void
 {
     fwrite(STDOUT, <<<'TXT'
-FAIR QuickRisk — assemble an upload tree for cPanel/FTP.
+QuickRisk — assemble an upload tree for cPanel/FTP.
 
   php tools/prepare-upload.php [--out=DIR] [--append-beta-gate] [--secret-file=PATH] [--force]
 

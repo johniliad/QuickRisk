@@ -94,8 +94,8 @@ export function ResultsDashboard({
               </p>
               <p className="m-0 text-micro text-muted">
                 Carries across: one scenario's indicative annual exposure — not the portfolio total — plus the scenario
-                you select. Uses: a browser-side SOC overlay on that one number. Does not carry: the other
-                scenarios, your answers, or anything Decision Lab does. Nothing is stored until you save a
+                you select. Uses: a 30-day time proration followed by a browser-side SOC multiplier. Does not carry: the other
+                scenarios, your answers, or anything Decision Lab does. No Live data is stored until you save a
                 snapshot.
               </p>
               <p className="m-0 text-micro font-semibold text-ink">
@@ -125,13 +125,14 @@ export function ResultsDashboard({
             <CardContent className="grid gap-3 text-small">
               <p className="m-0">
                 Compare risk treatments, evaluate portfolios against a stated risk appetite and produce a
-                printable Board Risk Pack. The comparison starts from the portfolio figure above, replays the
+                printable Board Risk Pack. The comparison starts from the simulated annual-loss path behind this
+                portfolio result, uses its disclosed simulated-path mean as the like-for-like baseline, replays the
                 same simulated years and applies the treatments you select.
               </p>
               <p className="m-0 text-micro text-muted">
-                Carries across: this page's portfolio estimate, plus your answers re-sent for the treated
-                calculation. Uses: the same seed and iteration count as this page, so the baseline agrees
-                with the figure above to within Monte Carlo noise. Does not carry: anything from QuickRisk
+                Carries across: this page's portfolio simulated-path mean, plus your answers re-sent for the treated
+                calculation. Uses: the same deterministic seed and iteration count as this page, so unchanged answers
+                replay the same simulated years. Does not carry: anything from QuickRisk
                 Live or your saved Live snapshots. If an answer changes after this page was calculated,
                 Decision Lab says the baseline no longer matches. A saved analysis keeps the result, not the
                 answers.
@@ -164,8 +165,9 @@ export function ResultsDashboard({
         />
         <DataProvenance provenance={resultsScenarioEalProvenance(response.meta)} />
         <p className="m-0 text-micro text-muted">
-          Input quality is a heuristic indicator of answer completeness and of how wide the resulting distribution
-          is. It is not statistical confidence and not a probability that the result is correct.
+          Input quality is a heuristic indicator of answer completeness and calibration status. Predictive width is
+          disclosed separately and does not reduce the score. It is not statistical confidence and not a probability
+          that the result is correct.
         </p>
       </section>
 
@@ -306,8 +308,8 @@ export function ResultsDashboard({
           The interface deliberately avoids phrases such as “95% confidence that your loss is €X”. The model reports
           posterior-predictive P10–P90 annual total losses under the evidence and assumptions provided. Because
           counts are zero-inflated and severity is heavy-tailed, P50 can be zero and the mean can exceed P90. The
-          input-confidence indicator describes answer completeness and distribution width, not the probability that
-          the estimate is correct.
+          input-confidence indicator describes answer completeness and calibration status; predictive width is
+          disclosed separately and does not reduce the score. It is not the probability that the estimate is correct.
         </p>
       </section>
 

@@ -1,4 +1,4 @@
-FAIR QuickRisk
+QuickRisk
 Copyright 2026 Dr. John ILIADIS
 
 Licensed under the Apache License, Version 2.0 (the "License");
@@ -21,7 +21,7 @@ at /NOTICE.txt.
 
 QuickRisk is an independent implementation. It is not endorsed by, affiliated
 with, or validated by the FAIR Institute, ENISA, Verizon, IBM or any regulator.
-"FAIR" is a trademark of the FAIR Institute; the term "FAIR-informed" is used
-descriptively and does not imply certification, endorsement or affiliation.
+"FAIR" is a trademark of the FAIR Institute; references to FAIR are descriptive,
+indicate inspiration only, and do not imply certification, endorsement or affiliation.
 
 Contact: https://www.iliadis.net/

@@ -1,4 +1,4 @@
--- FAIR QuickRisk Live — methodology versions (migration 002)
+-- QuickRisk Live — methodology versions (migration 002)
 --
 -- The API accepts a saved assessment only when its methodology version is enabled here. That
 -- is why a stored assessment keeps its historical meaning: raising the methodology means adding

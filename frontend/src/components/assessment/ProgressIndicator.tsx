@@ -40,8 +40,8 @@ export function ProgressIndicator({
         </p>
       )}
       <p className="m-0 text-micro text-muted">
-        Answers stay in this page only. Nothing is saved, so refreshing or closing the page discards the
-        assessment.
+        Answers stay in this page only. No assessment content is saved, so refreshing or closing the page
+        discards the assessment.
       </p>
     </div>
   );

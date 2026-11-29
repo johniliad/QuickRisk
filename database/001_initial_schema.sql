@@ -1,4 +1,4 @@
--- FAIR QuickRisk Live — initial schema (migration 001)
+-- QuickRisk Live — initial schema (migration 001)
 --
 -- InnoDB + utf8mb4. The risk mathematics is NOT stored here as a computation: these tables
 -- persist the state and the result that the TypeScript engine calculated in the browser.

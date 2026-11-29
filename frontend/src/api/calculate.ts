@@ -32,7 +32,91 @@ export class CalculationError extends Error {
 /**
  * Validates, sends and validates the response of one calculation request.
  */
-export async function requestCalculation(request: CalculationRequest): Promise<CalculationResponse> {
+export interface CalculationProgress {
+  readonly progress: number;
+  readonly stage?: string;
+  readonly message?: string;
+  readonly exact: boolean;
+}
+
+interface StreamEvent {
+  readonly type?: string;
+  readonly progress?: number;
+  readonly stage?: string;
+  readonly message?: string;
+  readonly payload?: unknown;
+  readonly httpStatus?: number;
+  readonly error?: { readonly code?: string; readonly message?: string };
+}
+
+async function readCalculationStream(response: Response, onProgress?: (progress: CalculationProgress) => void): Promise<unknown> {
+  if (response.body === null) {
+    throw new CalculationError('RESPONSE_INVALID', 'The calculation response could not be read.', response.status);
+  }
+  const reader = response.body.getReader();
+  const decoder = new TextDecoder();
+  let buffer = '';
+  let result: unknown = null;
+  const streamFailure: { error: { code: string; message: string; status: number } | null } = { error: null };
+
+  const handleLine = (line: string): void => {
+    if (line.trim() === '') {
+      return;
+    }
+    let event: StreamEvent;
+    try {
+      event = JSON.parse(line) as StreamEvent;
+    } catch {
+      return;
+    }
+    if (event.type === 'progress' || event.type === 'start') {
+      const progress = typeof event.progress === 'number' && Number.isFinite(event.progress) ? event.progress : 0;
+      onProgress?.({
+        progress: Math.max(0, Math.min(100, progress)),
+        stage: event.stage,
+        message: event.message,
+        exact: true,
+      });
+      return;
+    }
+    if (event.type === 'result') {
+      result = event.payload;
+      return;
+    }
+    if (event.type === 'error') {
+      streamFailure.error = {
+        code: event.error?.code ?? 'CALCULATION_FAILED',
+        message: event.error?.message ?? 'The calculation could not be completed. Please try again.',
+        status: event.httpStatus ?? response.status,
+      };
+    }
+  };
+
+  for (;;) {
+    const { done, value } = await reader.read();
+    buffer += decoder.decode(value, { stream: !done });
+    let newline = buffer.indexOf('\n');
+    while (newline >= 0) {
+      handleLine(buffer.slice(0, newline));
+      buffer = buffer.slice(newline + 1);
+      newline = buffer.indexOf('\n');
+    }
+    if (done) {
+      break;
+    }
+  }
+  handleLine(buffer);
+
+  if (streamFailure.error !== null) {
+    throw new CalculationError(streamFailure.error.code, streamFailure.error.message, streamFailure.error.status);
+  }
+  return result;
+}
+
+export async function requestCalculation(
+  request: CalculationRequest,
+  onProgress?: (progress: CalculationProgress) => void,
+): Promise<CalculationResponse> {
   // Defence in depth: the same shape is validated again in PHP.
   const payload = calculationRequestSchema.parse(request);
 
@@ -41,10 +125,12 @@ export async function requestCalculation(request: CalculationRequest): Promise<C
 
   let response: Response;
   try {
-    response = await fetch(calculationEndpoint, {
+    const separator = calculationEndpoint.includes('?') ? '&' : '?';
+    response = await fetch(`${calculationEndpoint}${separator}stream=1`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
+        'Accept': 'application/x-ndjson',
         'X-QuickRisk-Request': '1',
       },
       body: JSON.stringify(payload),
@@ -71,7 +157,10 @@ export async function requestCalculation(request: CalculationRequest): Promise<C
     globalThis.clearTimeout(timeout);
   }
 
-  const body: unknown = await response.json().catch(() => null);
+  const contentType = response.headers.get('content-type') ?? '';
+  const body: unknown = contentType.includes('application/x-ndjson')
+    ? await readCalculationStream(response, onProgress)
+    : await response.json().catch(() => null);
 
   if (!response.ok) {
     const parsedError = errorResponseSchema.safeParse(body);

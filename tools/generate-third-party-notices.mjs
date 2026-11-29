@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FAIR QuickRisk — generate the notices that must travel with the compiled bundle.
+ * QuickRisk — generate the notices that must travel with the compiled bundle.
  *
  * Usage:
  *   node tools/generate-third-party-notices.mjs          # write the files
@@ -169,9 +169,9 @@ function buildNotices(packages, notice) {
   lines.push('THIRD-PARTY NOTICES');
   lines.push(bar);
   lines.push('');
-  lines.push('FAIR QuickRisk — application ' + manifest.applicationVersion + ', model ' + manifest.modelId + '.');
+  lines.push('QuickRisk — application ' + manifest.applicationVersion + ', model ' + manifest.modelId + '.');
   lines.push('');
-  lines.push('FAIR QuickRisk is licensed under the Apache License, Version 2.0. A copy');
+  lines.push('QuickRisk is licensed under the Apache License, Version 2.0. A copy');
   lines.push('travels with this file as LICENSE.txt and in the repository root.');
   lines.push('');
   lines.push('The project NOTICE is reproduced below and is also served as NOTICE.txt.');

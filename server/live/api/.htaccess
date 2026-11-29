@@ -1,4 +1,4 @@
-# FAIR QuickRisk Live — API directory.
+# QuickRisk Live — API directory.
 #
 # Only the endpoint scripts listed below may be executed. The shared bootstrap file, dotfiles
 # and everything else in this directory are denied.

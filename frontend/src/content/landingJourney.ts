@@ -30,7 +30,7 @@ export const LANDING_STEPS: readonly LandingStep[] = [
       'A short questionnaire about your organisation and five cyber-risk scenarios, one decision at a time.',
     points: [
       'No account and no sign-in',
-      'Nothing is stored while you answer',
+      'Answers stay in this browser tab while you answer',
       'Unknown is always an option, and it widens the range instead of guessing',
     ],
     availability: 'Available now',
@@ -90,7 +90,7 @@ export const LANDING_BRANCHES: readonly LandingBranch[] = [
     title: 'QuickRisk Live',
     summary: 'Overlay synthetic SOC evidence and simulated response actions on one scenario.',
     receives: "one scenario's indicative annual exposure",
-    produces: 'that baseline multiplied by a browser-side SOC overlay',
+    produces: 'a 30-day overlay: that baseline prorated, then multiplied by a browser-side SOC multiplier',
   },
   {
     key: 'decision-lab',
@@ -163,11 +163,11 @@ export interface SampleScenarioResult {
 }
 
 export const SAMPLE_SCENARIO_RESULTS: readonly SampleScenarioResult[] = [
-  { name: 'Phishing and social engineering', expectedAnnualLoss: 285_000, p10: 45_000, p90: 720_000 },
+  { name: 'Ransomware', expectedAnnualLoss: 650_000, p10: 150_000, p90: 1_800_000 },
+  { name: 'Identity compromise', expectedAnnualLoss: 285_000, p10: 45_000, p90: 720_000 },
   { name: 'Vulnerability exploitation', expectedAnnualLoss: 420_000, p10: 80_000, p90: 1_100_000 },
-  { name: 'Ransomware and extortion', expectedAnnualLoss: 650_000, p10: 150_000, p90: 1_800_000 },
   { name: 'Third-party compromise', expectedAnnualLoss: 195_000, p10: 30_000, p90: 520_000 },
-  { name: 'Denial of service', expectedAnnualLoss: 125_000, p10: 20_000, p90: 340_000 },
+  { name: 'DDoS / disruption', expectedAnnualLoss: 125_000, p10: 20_000, p90: 340_000 },
 ];
 
 export const SAMPLE_THRESHOLDS: readonly number[] = [100_000, 500_000, 1_000_000];
@@ -178,11 +178,11 @@ export interface SampleThresholdRow {
 }
 
 export const SAMPLE_THRESHOLD_ROWS: readonly SampleThresholdRow[] = [
-  { scenario: 'Phishing and social engineering', probabilities: [0.72, 0.38, 0.18] },
+  { scenario: 'Ransomware', probabilities: [0.92, 0.68, 0.42] },
+  { scenario: 'Identity compromise', probabilities: [0.72, 0.38, 0.18] },
   { scenario: 'Vulnerability exploitation', probabilities: [0.85, 0.52, 0.28] },
-  { scenario: 'Ransomware and extortion', probabilities: [0.92, 0.68, 0.42] },
   { scenario: 'Third-party compromise', probabilities: [0.58, 0.28, 0.12] },
-  { scenario: 'Denial of service', probabilities: [0.45, 0.18, 0.08] },
+  { scenario: 'DDoS / disruption', probabilities: [0.45, 0.18, 0.08] },
 ];
 
 export const SAMPLE_PREVIEW_DISCLOSURE =
@@ -193,7 +193,7 @@ export const SAMPLE_PREVIEW_DISCLOSURE =
  *
  * The landing page used to open with the disclaimer and the retention prose, then offered a
  * single "Start the assessment" button. A visitor had to read several hundred words and
- * commit to eighteen questions before seeing any number. The three actions below are the
+ * commit to the full questionnaire before seeing any number. The three actions below are the
  * three ways in, ordered by cost, so the cheapest way to see the product is the first thing
  * on the page.
  * ------------------------------------------------------------------------------------- */
@@ -236,7 +236,7 @@ export const LANDING_ENTRY_ACTIONS: readonly LandingEntryAction[] = [
     eyebrow: 'Fast practitioner path',
     title: 'Quick 1-Scenario Check',
     description:
-      'Answers the organisation profile and one scenario of your choice. The four scenarios you skip are submitted as Unknown, which widens their range instead of inventing a value.',
+      'Answers the organisation profile and one scenario of your choice; the organisation profile is still required. The four scenarios you skip are submitted as Unknown, which widens their range instead of inventing a value.',
     timeEstimate: 'about 3 minutes',
     ctaLabel: 'Start the quick check',
     primary: false,
@@ -255,11 +255,11 @@ export const LANDING_ENTRY_ACTIONS: readonly LandingEntryAction[] = [
 
 /** Sentence under the three entry actions, naming what all three share. */
 export const LANDING_ENTRY_NOTE =
-  'All three paths run the same server-side model and the same five scenarios. Nothing is stored in any of them, and nothing is saved unless you explicitly save later in Live or Decision Lab.';
+  'All three paths run the same server-side model and the same five scenarios. No assessment content is persisted in any of them, and nothing is saved unless you explicitly save later in Live or Decision Lab.';
 
 /** Label of the scenario picker inside the quick-check card. */
 export const LANDING_QUICK_PICKER_LABEL = 'Scenario for the quick check';
 
 /** Help under that picker. */
 export const LANDING_QUICK_PICKER_HELP =
-  'Only this scenario is asked. The other four are submitted as Unknown, so their ranges widen and the estimate precision drops rather than a favourable value being assumed.';
+  "Only this scenario's two questions are asked; the organisation profile is still required. The other four scenarios are submitted as Unknown, so their ranges widen and the estimate precision drops rather than a favourable value being assumed.";

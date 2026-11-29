@@ -1,4 +1,4 @@
--- FAIR QuickRisk Live — demonstration scenario library (migration 003)
+-- QuickRisk Live — demonstration scenario library (migration 003)
 --
 -- These are deterministic synthetic SOC sequences. They store input states and timeline
 -- steps only: the score is always recalculated by the TypeScript engine when a preset is

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FAIR QuickRisk — run the whole application on this machine.
+ * QuickRisk — run the whole application on this machine.
  *
  * Serves the compiled frontend and the PHP calculation endpoint from one origin using
  * PHP's built-in web server, so no Apache, MySQL, Node server or hosting account is
@@ -151,7 +151,7 @@ console.log(
   [
     '',
     '='.repeat(78),
-    ' FAIR QuickRisk is starting',
+    ' QuickRisk is starting',
     '='.repeat(78),
     `  Application   ${url}`,
     `  Methodology   ${url}methodology.html`,

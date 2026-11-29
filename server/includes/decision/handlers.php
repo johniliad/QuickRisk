@@ -169,7 +169,7 @@ function qk_decision_compute(array $server, array $appConfig, string $rawBody): 
             422,
             'VALIDATION_ERROR',
             'Portfolio evaluation requires an exposure limit. High-end and exceedance criteria '
-                . 'are not used to select portfolios because they depend on a joint distribution.'
+                . 'are shown for exact comparisons but are excluded from portfolio selection because they are sensitive to dependence assumptions.'
         );
     }
     $constraints = qk_decision_constraints($payload['constraints'] ?? null);

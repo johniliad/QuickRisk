@@ -57,11 +57,16 @@ export interface ThresholdInterval {
   readonly trials: number;
   readonly sufficientCount: boolean;
   readonly note: string;
+  readonly intervalBasis?: string;
 }
 
 export interface InferenceProvenance {
   readonly mode: 'posterior-reference-class' | 'legacy-heuristic';
   readonly active: boolean;
+  /** 'error' means an invalid package fails closed instead of silently using the legacy engine. */
+  readonly fallbackPolicy?: 'error' | 'legacy';
+  /** Stable code for why an enabled package was unusable, or '' when it was usable. */
+  readonly loadError?: string;
   readonly packageVersion: string;
   readonly evidencePackageVersion: string;
   readonly status: string;
@@ -77,9 +82,26 @@ export interface InferenceProvenance {
   readonly evidenceUpdate?: {
     readonly evidenceUsed: boolean;
     readonly materialLossEventCount: number | null;
+    readonly observationWindowYears?: number;
+    readonly evidenceStatus?: 'reference-posterior' | 'evidence-updated' | 'evidence-incompatible';
     readonly effectiveSampleSize: number;
     readonly lowEffectiveSampleSize?: boolean;
+    readonly incidentCountBasis?: 'confirmed-material-loss' | 'suspected-or-incomplete';
+    readonly detectionMaturity?: 'limited' | 'moderate' | 'mature' | 'unknown';
+    readonly evidenceReliabilityWeight?: number;
+    readonly likelihoodWeightingMethod?: string;
   };
+}
+
+export interface InputQualityWarning {
+  readonly code: string;
+  readonly severity: 'review';
+  readonly questionCodes: readonly string[];
+  readonly observedRatio: number;
+  readonly threshold: number;
+  readonly basis: 'heuristic-consistency-check-not-validation-error';
+  readonly affectsCalculation: false;
+  readonly message: string;
 }
 
 export interface ConfidenceResult {
@@ -94,6 +116,34 @@ export interface ConfidenceResult {
   readonly maximumLevelWhenProvisional: string;
 }
 
+/**
+ * Numerical precision of one simulation run.
+ *
+ * Reported beside the predictive distribution and the epistemic spread so a reader cannot mistake
+ * Monte Carlo error for model uncertainty (audit D-16). `relativeError` is null when the mean is not
+ * positive, because a ratio to a non-positive denominator is not a precision statement.
+ */
+export interface MonteCarloError {
+  readonly relativeError: number | null;
+  readonly informative: boolean;
+  readonly threshold: number;
+  readonly basis: MonteCarloBasis;
+  readonly iterations: number;
+  readonly interpretation: 'standard-error-of-the-reported-mean' | 'upper-bound-on-numerical-error';
+  readonly reason: string;
+}
+
+/**
+ * Estimator behind a reported Monte Carlo error (M-3).
+ *
+ * `systematic-resample-duplicates` means the sample contains duplicated posterior ancestors, so an
+ * independent-years standard error would understate the error and the block is never informative.
+ */
+export type MonteCarloBasis =
+  | 'conditional-iid-years'
+  | 'weighted-particles'
+  | 'systematic-resample-duplicates';
+
 export interface ScenarioStatistics {
   readonly minimum: number;
   readonly p10: number;
@@ -103,6 +153,11 @@ export interface ScenarioStatistics {
   readonly p90: number;
   readonly maximum: number;
   readonly expectedAnnualLoss: number;
+  /** Seed-independent weighted-particle mean, when emitted by the posterior engine. */
+  readonly exactExpectedAnnualLoss?: number;
+  /** Raw Monte Carlo mean used for reconciliation with joint simulated years. */
+  readonly simulatedAnnualLossMean?: number;
+  readonly headlineMeanEstimator?: string;
   readonly standardDeviation: number;
   readonly coefficientOfVariation: number;
   readonly expectedThreatEventFrequency: number;
@@ -118,7 +173,16 @@ export interface ScenarioStatistics {
   /** Number of simulated years that exceeded each threshold. */
   readonly thresholdExceedanceCounts: Readonly<Record<string, number>>;
   readonly meanStandardError?: number;
+  /** Monte Carlo precision of this run, kept apart from predictive and parameter uncertainty. */
+  readonly monteCarlo?: MonteCarloError;
   readonly thresholdIntervals?: Readonly<Record<string, ThresholdInterval>>;
+  /** Per-event secondary-loss occurrence rate (FAIR SLEF). */
+  readonly expectedSecondaryLossFrequency?: number;
+  /** Mean secondary-loss magnitude conditioned on a secondary event occurring. */
+  readonly expectedSecondaryLossPerSecondaryEvent?: number;
+  /** Sampled loss components that hit the documented clamp. */
+  readonly clampedPrimaryCount?: number;
+  readonly clampedSecondaryCount?: number;
 }
 
 export interface LossDistribution {
@@ -178,6 +242,14 @@ export type LossAnchorSource =
   | 'elicitation-adjusted-reference-severity'
   | 'reference-class-severity';
 
+export interface CalculationTraceStep {
+  readonly step: string;
+  readonly value: number;
+  readonly unit: string;
+  readonly formula: string;
+  readonly provenance: string;
+}
+
 export interface ScenarioResult {
   readonly code: string;
   readonly order: number;
@@ -189,7 +261,10 @@ export interface ScenarioResult {
   readonly inputs: Readonly<Record<string, InputRange>>;
   readonly appliedModifiers: readonly AppliedModifier[];
   readonly lossAnchorSource: LossAnchorSource;
+  /** True when the stored per-event severity sample hit its cap. */
+  readonly severitySummaryTruncated?: boolean;
   readonly statistics: ScenarioStatistics;
+  readonly calculationTrace?: readonly CalculationTraceStep[];
   readonly distribution: LossDistribution;
   readonly confidence: ConfidenceResult;
   readonly drivers: readonly ScenarioDriverValue[];
@@ -212,6 +287,10 @@ export interface ResponseMeta {
   readonly currency: string;
   readonly currencySymbol: string;
   readonly iterations: number;
+  /** Which estimator produced the numbers. The legacy engine answers a different question. */
+  readonly engine?: 'posterior-reference-class' | 'legacy-heuristic';
+  /** Whether organisation evidence updated the posterior, collapsed it, or was not supplied. */
+  readonly evidenceStatus?: 'reference-posterior' | 'evidence-updated' | 'evidence-incompatible' | 'not-applicable';
   readonly scenarioCount: number;
   readonly calculatedAt: string;
   readonly seedPersisted: boolean;
@@ -224,6 +303,26 @@ export interface ResponseMeta {
   readonly realisedAnnualTotalsModelled: boolean;
   readonly annualisationLimitation: string;
   readonly calibrationStatus: string;
+  /** Stable digest over the deterministic response fields; excludes `calculatedAt`. */
+  readonly replayDigest?: string;
+  /** Fields excluded from `replayDigest` because they change on every request. */
+  readonly volatileFields?: readonly string[];
+  /** Distinct posterior parameter values used (particles, not iterations). */
+  readonly distinctParameterDraws?: number;
+  readonly dependenceModel?: string;
+  readonly rng?: string;
+  /** SHA-256 of the complete runtime-parameter artifact. */
+  readonly parametersHash?: string;
+  /** SHA-256 of the calculation-relevant parameter projection used by deterministic seeding. */
+  readonly parametersCalculationHash?: string;
+  /** SHA-256 of provenance and explanatory metadata excluded from deterministic seeding. */
+  readonly parametersProvenanceHash?: string;
+  readonly parameterHashBasis?: {
+    readonly parametersHash: string;
+    readonly parametersCalculationHash: string;
+    readonly parametersProvenanceHash: string;
+    readonly deterministicSeedUses: string;
+  };
   readonly inference?: InferenceProvenance;
 }
 
@@ -280,11 +379,63 @@ export interface SensitivityAnalysis {
   readonly method: string;
   readonly note: string;
   readonly truncated: boolean;
+  /** Posterior draws used by the stratified sensitivity quadrature. */
+  readonly drawsUsed?: number;
+  readonly includesSecondaryLoss?: boolean;
+  readonly ignoresEvidence?: boolean;
+  readonly particlesUsed?: number;
+  readonly integrationMethod?: string;
+  readonly iterationCount?: number;
+  readonly exactBaselineExpectedAnnualLoss?: number;
+  readonly approximationAbsoluteError?: number;
+  readonly approximationRelativeError?: number | null;
+  readonly approximationErrorBasis?: string;
+}
+
+/**
+ * Four separately named uncertainty quantities.
+ *
+ * `epistemic*` describes parameter uncertainty in the package, the predictive percentiles describe
+ * event randomness, and `simulationStandardError` describes Monte Carlo error only. None is a
+ * confidence interval.
+ */
+export interface UncertaintyDecomposition {
+  readonly conditionalMeanAnnualLoss: number;
+  readonly epistemicStandardDeviation: number;
+  readonly epistemicP10: number;
+  readonly epistemicP90: number;
+  readonly predictiveMeanAnnualLoss: number;
+  readonly simulationStandardError: number;
+  /** Aleatory variance of one simulated year at fixed parameters (M-2). */
+  readonly aleatoryVariancePerYear?: number;
+  /** Spread of the conditional mean across posterior particles (M-2). */
+  readonly epistemicVariance?: number;
+  /** `aleatoryVariancePerYear + epistemicVariance`. */
+  readonly totalVariancePerYear?: number;
+  readonly varianceIdentityError?: number;
+  readonly varianceMethod?: string;
+  readonly weightsBasis?: string;
+  readonly distinctParticles: number;
+  readonly iterationsSimulated: number;
+  readonly particlesEvaluated?: number;
+  readonly method: string;
+  readonly note: string;
+}
+
+/**
+ * The rule that makes the portfolio total meaningful: one incident belongs to exactly one scenario.
+ */
+export interface PortfolioAttribution {
+  readonly policy: string;
+  readonly statement: string;
 }
 
 export interface PortfolioSummary {
   readonly label: string;
   readonly expectedAnnualLoss: number;
+  readonly exactExpectedAnnualLoss?: number;
+  readonly simulatedAnnualLossMean?: number;
+  readonly headlineMeanEstimator?: string;
   /** States whether percentiles are annual totals or a legacy annualised approximation. */
   readonly annualisationNote: string;
   readonly p10?: number;
@@ -296,6 +447,8 @@ export interface PortfolioSummary {
   readonly maximum?: number;
   readonly standardDeviation?: number;
   readonly meanStandardError?: number;
+  /** Monte Carlo precision of the portfolio total, separate from the uncertainty decomposition. */
+  readonly monteCarlo?: MonteCarloError;
   readonly thresholdProbabilities?: Readonly<Record<string, number>>;
   readonly thresholdExceedanceCounts?: Readonly<Record<string, number>>;
   readonly thresholdIntervals?: Readonly<Record<string, ThresholdInterval>>;
@@ -304,8 +457,14 @@ export interface PortfolioSummary {
   readonly highestP90: HighestP90 | null;
   readonly highestProbabilityAboveThreshold: HighestThresholdProbability | null;
   readonly confidence: ConfidenceResult;
+  /** Heuristic cost-combination review warnings; these never alter the calculation. */
+  readonly inputQualityWarnings?: readonly InputQualityWarning[];
   readonly summary: string;
   readonly jointPercentilesNote: string;
+  /** How an incident is attributed to exactly one scenario, so the sum is not double counting. */
+  readonly attribution?: PortfolioAttribution;
+  /** Epistemic and predictive quantities reported separately, never merged. */
+  readonly uncertainty?: UncertaintyDecomposition;
   readonly sensitivity: SensitivityAnalysis;
 }
 
@@ -358,4 +517,38 @@ export function usesUnknownMixture(scenario: ScenarioResult): boolean {
     (scenario.answers?.some((answer) => answer.unknown) ?? false) ||
     Object.values(scenario.inputs).some((input) => input.kind === 'mixture')
   );
+}
+
+/**
+ * Monte Carlo standard error as a share of the mean.
+ *
+ * The posterior engine reports the standard error of the simulated mean. A share above the
+ * published threshold means the headline figure is still settling and more iterations are
+ * needed for a stable reading. Returns null when the server did not report an error or the
+ * mean is not positive.
+ */
+export const MONTE_CARLO_ERROR_SHARE_LIMIT = 0.05;
+
+export function monteCarloErrorShare(
+  mean: number,
+  standardError: number | undefined,
+): number | null {
+  if (
+    typeof standardError !== 'number' ||
+    !Number.isFinite(standardError) ||
+    standardError < 0 ||
+    !Number.isFinite(mean) ||
+    mean <= 0
+  ) {
+    return null;
+  }
+
+  return standardError / mean;
+}
+
+/** True when the headline mean carries more than the published Monte Carlo error share. */
+export function hasWideMonteCarloError(mean: number, standardError: number | undefined): boolean {
+  const share = monteCarloErrorShare(mean, standardError);
+
+  return share !== null && share > MONTE_CARLO_ERROR_SHARE_LIMIT;
 }

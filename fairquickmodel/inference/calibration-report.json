@@ -1,5 +1,5 @@
 {
-  "status": "reference-posterior-validated",
+  "status": "reference-fit-checks-passed",
   "synthetic": false,
   "validationScope": [
     "lognormal positive-severity quantile calibration",
@@ -7,6 +7,10 @@
     "source-role and prohibited-use enforcement",
     "joint-draw structural validation at load time"
   ],
+  "validationClaim": "reference-fit-checks-passed",
+  "organisationPredictiveValidity": "unassessed-no-prospective-outcome-data",
+  "productionMagnitudeChainValidated": false,
+  "posteriorTerminology": "prevalence and materiality are beta posteriors; scenario weights, offsets and treatment effects are declared assumption ensembles",
   "knownValidationGap": "No independent organisation-level prospective loss dataset is available; national aggregate evidence cannot validate individual organisations.",
   "gates": {
     "posteriorPredictive": true,
@@ -74,32 +78,34 @@
   },
   "posteriorPredictive": {
     "status": "passed",
+    "statusBasis": "in-sample-severity-fit",
+    "comparisonCurrency": "EUR",
     "classes": {
       "micro": {
         "status": "calibrated",
-        "meanAbsoluteLogQuantileError": 0.15455996272204392,
-        "meanAbsoluteCalibrationError": 0.018953700250906834,
+        "meanAbsoluteLogQuantileError": 0.05215103785442472,
+        "meanAbsoluteCalibrationError": 0.0061445469862995376,
         "source": "externally-evidenced quantiles; fitted lognormal",
         "passed": true
       },
       "small": {
         "status": "calibrated",
-        "meanAbsoluteLogQuantileError": 0.15455996272204392,
-        "meanAbsoluteCalibrationError": 0.018953700250906834,
+        "meanAbsoluteLogQuantileError": 0.05215103785442472,
+        "meanAbsoluteCalibrationError": 0.0061445469862995376,
         "source": "externally-evidenced quantiles; fitted lognormal",
         "passed": true
       },
       "medium": {
         "status": "calibrated",
-        "meanAbsoluteLogQuantileError": 0.2707237060503619,
-        "meanAbsoluteCalibrationError": 0.032483280070533395,
+        "meanAbsoluteLogQuantileError": 0.2398117135059532,
+        "meanAbsoluteCalibrationError": 0.025949357635250702,
         "source": "externally-evidenced quantiles; fitted lognormal",
         "passed": true
       },
       "large": {
         "status": "calibrated",
-        "meanAbsoluteLogQuantileError": 0.2707237060503619,
-        "meanAbsoluteCalibrationError": 0.032483280070533395,
+        "meanAbsoluteLogQuantileError": 0.2398117135059532,
+        "meanAbsoluteCalibrationError": 0.025949357635250702,
         "source": "externally-evidenced quantiles; fitted lognormal",
         "passed": true
       },
@@ -113,13 +119,19 @@
       },
       "unknown": {
         "status": "calibrated",
-        "meanAbsoluteLogQuantileError": 0.1545599627220436,
-        "meanAbsoluteCalibrationError": 0.019274486970788728,
+        "meanAbsoluteLogQuantileError": 0.07100442042557416,
+        "meanAbsoluteCalibrationError": 0.008945725462302323,
         "source": "externally-evidenced quantiles; fitted lognormal",
         "passed": true
       }
     },
-    "observationsSupplied": false
+    "observationsSupplied": false,
+    "observations": {
+      "status": "not-assessed",
+      "count": 0,
+      "currency": "EUR",
+      "note": "No positive severity observation was supplied, so the fit is not scored against organisation data."
+    }
   },
   "prevalenceHoldout": {
     "status": "passed",
@@ -241,37 +253,185 @@
       "id": "dsit-csbs-2025-2026",
       "file": "dsit-2025-2026.json",
       "role": "frequency, materiality and ordinary-severity reference",
-      "classification": "externally-evidenced"
+      "classification": "externally-evidenced",
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "organisation",
+        "conditioningPopulation": "UK businesses with at least one employee and an online presence; public-sector organisations and sole traders excluded",
+        "weighting": "survey-weighted by business size, sector and region; effective sample sizes reported by source",
+        "detectionBasis": "respondent-identified breach or attack in the previous 12 months",
+        "employeeBandDefinition": "UK survey size bands; QuickRisk employee classes are approximate mappings and are not exact revenue classes",
+        "observationWindow": "12 months preceding interview; fieldwork 2025-08/2025-12",
+        "currency": "GBP",
+        "sourceLocators": [
+          {
+            "use": "prevalence",
+            "locator": "published prevalence estimates by business size",
+            "machineReadable": false
+          },
+          {
+            "use": "material-cost probability",
+            "locator": "Tables 4.1a and 4.2a non-zero-cost bases",
+            "machineReadable": false
+          },
+          {
+            "use": "positive-cost severity quantiles",
+            "locator": "Table 4.2a perceived total cost distribution",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "UK business population",
+          "breach identification depends on respondent awareness",
+          "most-disruptive incident cost is not annual aggregate loss",
+          "perceived cost is not audited financial loss"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      }
     },
     {
       "id": "ibm-cost-of-a-data-breach-2025",
       "file": "ibm-2025.json",
       "role": "large-enterprise severity sensitivity",
-      "classification": "externally-evidenced mean; weak-prior distribution shape"
+      "classification": "externally-evidenced mean; weak-prior distribution shape",
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "organisation breach case",
+        "conditioningPopulation": "600 organisations researched by Ponemon Institute; global and predominantly larger organisations",
+        "weighting": "not a random probability sample of UK businesses; source weighting not used as organisation prevalence",
+        "detectionBasis": "organisations able to identify and measure a data breach",
+        "employeeBandDefinition": "not reported in a form that maps exactly to QuickRisk employee classes",
+        "observationWindow": "breach cost measurement period as defined by source report",
+        "currency": "USD converted to EUR using the separate ECB reference source",
+        "sourceLocators": [
+          {
+            "use": "mean breach cost sensitivity",
+            "locator": "Cost of a Data Breach Report 2025 headline average cost",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "case-based selection",
+          "larger-organisation bias",
+          "mean-only cost evidence",
+          "not a frequency source",
+          "not organisation-level annual loss"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      }
     },
     {
       "id": "verizon-dbir-2026",
       "file": "dbir-2026.json",
       "role": "scenario-composition sensitivity only; no activated frequency parameters",
-      "classification": "contextual and sensitivity-only"
+      "classification": "contextual and sensitivity-only",
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "analysed incident or breach case",
+        "conditioningPopulation": "cases contributed by participating organisations; not an organisation exposure sample",
+        "weighting": "not probability-weighted to organisations at risk",
+        "detectionBasis": "cases detected and contributed to DBIR participants",
+        "employeeBandDefinition": "not available in a form mapping to QuickRisk employee classes",
+        "observationWindow": "2024-11-01/2025-10-31",
+        "currency": "not used",
+        "sourceLocators": [
+          {
+            "use": "scenario-composition context",
+            "locator": "DBIR incident-pattern narratives and figures; no exact activated numeric proportions",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "case denominator is not organisation-year denominator",
+          "contributor selection is not random",
+          "QuickRisk scenarios are not one-to-one DBIR patterns"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      }
     },
     {
       "id": "ecb-annual-reference-rates-2025",
       "file": "fx-2025.json",
       "role": "currency conversion provenance",
-      "classification": "externally-evidenced"
+      "classification": "externally-evidenced",
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "currency-pair annual average",
+        "conditioningPopulation": "ECB euro foreign-exchange reference rates",
+        "weighting": "annual average of published daily reference rates",
+        "detectionBasis": "not incident evidence",
+        "employeeBandDefinition": "not applicable",
+        "observationWindow": "calendar year 2025",
+        "currency": "EUR reference with GBP and USD quote series",
+        "sourceLocators": [
+          {
+            "use": "currency conversion",
+            "locator": "ECB EXR.A.GBP.EUR.SP00.A and EXR.A.USD.EUR.SP00.A",
+            "machineReadable": true
+          }
+        ],
+        "transportabilityLimitations": [
+          "conversion timing uncertainty remains; rates are not loss evidence"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      }
     },
     {
       "id": "dsit-csbs-2024-2025-holdout",
       "file": "dsit-2024-2025-holdout.json",
       "role": "prior-wave prevalence holdout only",
-      "classification": "externally-evidenced"
+      "classification": "externally-evidenced",
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "organisation",
+        "conditioningPopulation": "UK businesses in the prior survey wave",
+        "weighting": "survey-weighted by business size, sector and region",
+        "detectionBasis": "respondent-identified breach or attack in previous 12 months",
+        "employeeBandDefinition": "prior-wave survey employee-size bands mapped approximately to QuickRisk classes",
+        "observationWindow": "12 months preceding the 2024/2025 survey fieldwork",
+        "currency": "not used for activation in this source",
+        "sourceLocators": [
+          {
+            "use": "prevalence holdout",
+            "locator": "Cyber Security Breaches Survey 2025 prevalence estimates by size",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "different survey wave and cost wording",
+          "used only as a temporal prevalence holdout"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      }
     },
     {
       "id": "quickrisk-treatment-priors",
       "file": "treatment-priors.json",
       "role": "curated treatment effect priors",
-      "classification": "elicitation-assumption-only"
+      "classification": "elicitation-assumption-only",
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "elicited treatment effect range",
+        "conditioningPopulation": "QuickRisk five-scenario application assumptions; no organisation sample",
+        "weighting": "none; equal status for curated expert-style assumptions until replaced by measured evidence",
+        "detectionBasis": "not applicable",
+        "employeeBandDefinition": "not applicable",
+        "observationWindow": "not applicable",
+        "currency": "not applicable",
+        "sourceLocators": [
+          {
+            "use": "treatment effect prior",
+            "locator": "treatment-priors.json min/mostLikely/max fields",
+            "machineReadable": true
+          }
+        ],
+        "transportabilityLimitations": [
+          "no measured treatment-effect sample",
+          "effects are percentage reductions relative to untreated model components",
+          "mechanism coverage and implementation quality assumptions may not transport to a particular organisation"
+        ],
+        "effectMeasurementBasis": "three-point elicitation assumption; not measured efficacy"
+      }
     }
   ],
   "reviewedAt": "2026-11-24T00:00:00Z"

@@ -26,7 +26,7 @@ foreach ($argv as $argument) {
 $config = qk_config();
 $modelPath = (string) $config['modelPath'];
 
-echo "FAIR QuickRisk model validation\n";
+echo "QuickRisk model validation\n";
 echo 'Model directory: ' . $modelPath . "\n\n";
 
 try {
@@ -155,9 +155,33 @@ $inferenceMeta = $inference->metadata();
 $checks[] = [
     'Validated posterior package is active and hash-verified',
     $inference->isActive()
-        && (string) ($inferenceMeta['status'] ?? '') === 'reference-posterior-validated',
+        && (string) ($inferenceMeta['status'] ?? '') === 'reference-fit-checks-passed',
     (string) ($inferenceMeta['packageVersion'] ?? 'missing')
         . ' / ' . (string) ($inferenceMeta['status'] ?? 'missing'),
+];
+
+// The parameters file declares which package it was written against. A mismatch would let the
+// engine report a package identity it is not actually using.
+$declaredPackage = (string) ($parameters['posteriorInference']['packageVersion'] ?? '');
+$activePackage = (string) ($inferenceMeta['packageVersion'] ?? '');
+$checks[] = [
+    'Declared posterior package identity matches the active package',
+    $declaredPackage !== '' && $declaredPackage === $activePackage,
+    $declaredPackage === '' ? 'missing in parameters.json' : $declaredPackage . ' vs ' . $activePackage,
+];
+$declaredEvidencePackage = (string) ($parameters['posteriorInference']['evidencePackageVersion'] ?? '');
+$activeEvidencePackage = (string) ($inferenceMeta['evidencePackageVersion'] ?? '');
+$checks[] = [
+    'Declared evidence package identity matches the active package',
+    $declaredEvidencePackage !== '' && $declaredEvidencePackage === $activeEvidencePackage,
+    $declaredEvidencePackage === '' ? 'missing in parameters.json' : $declaredEvidencePackage . ' vs ' . $activeEvidencePackage,
+];
+$declaredDraws = (int) ($parameters['posteriorInference']['drawCount'] ?? 0);
+$activeDraws = (int) ($inferenceMeta['drawCount'] ?? 0);
+$checks[] = [
+    'Declared posterior draw count matches the active package',
+    $declaredDraws > 0 && $declaredDraws === $activeDraws,
+    $declaredDraws . ' vs ' . $activeDraws,
 ];
 
 $versionRecordPath = $modelPath . DIRECTORY_SEPARATOR . 'versions' . DIRECTORY_SEPARATOR . $versionMeta['modelVersion'] . '.json';
@@ -172,6 +196,28 @@ $checks[] = [
     'Modifier targets resolve to engine stages',
     $modifierTargets !== [],
     implode(', ', array_unique($modifierTargets)),
+];
+
+$atlasPath = $modelPath . DIRECTORY_SEPARATOR . 'evidence-atlas.json';
+$atlas = is_file($atlasPath) ? json_decode((string) file_get_contents($atlasPath), true) : null;
+$checks[] = [
+    'Public evidence atlas present and versioned',
+    is_array($atlas) && (string) ($atlas['schemaVersion'] ?? '') === 'EA-1.0',
+    is_array($atlas) ? (string) ($atlas['schemaVersion'] ?? 'missing schema') : 'missing or invalid',
+];
+$checks[] = [
+    'Evidence atlas metadata complete',
+    is_array($atlas)
+        && (bool) ($atlas['machineChecks']['metadataComplete'] ?? false)
+        && (int) ($atlas['machineChecks']['sourceCount'] ?? 0) === 6,
+    is_array($atlas)
+        ? 'sources ' . (string) ($atlas['machineChecks']['sourceCount'] ?? 0)
+        : 'missing or invalid',
+];
+$checks[] = [
+    'Evidence atlas declared public',
+    in_array('evidence-atlas.json', (array) ($manifest['visibility']['public'] ?? []), true),
+    'manifest.visibility.public',
 ];
 
 $failed = 0;

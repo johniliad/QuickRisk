@@ -1,4 +1,4 @@
-// Independent FAIR QuickRisk reference model.
+// Independent QuickRisk reference model.
 // Written for the independent audit; it does not import production PHP logic.
 // The model parameters are read directly from fairquickmodel/parameters.json.
 import { readFileSync } from 'node:fs';

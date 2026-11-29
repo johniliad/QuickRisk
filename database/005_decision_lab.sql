@@ -1,4 +1,4 @@
--- FAIR QuickRisk — Decision Lab and Board Risk Pack (migration 005)
+-- QuickRisk — Decision Lab and Board Risk Pack (migration 005)
 --
 -- Decision Lab reuses the QuickRisk engine for every number it reports. These tables store
 -- the inputs, the provenance and the calculated result of a decision analysis; they never

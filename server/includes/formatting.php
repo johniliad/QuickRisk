@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — number and currency formatting.
+ * QuickRisk — number and currency formatting.
  *
  * Used for server-generated executive narrative text. The browser formats the
  * detailed table values itself; both must round the same way so that a report

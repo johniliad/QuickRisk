@@ -6,9 +6,9 @@ import { countUnknownAnswers } from '@/domain/answers';
 describe('public model adapter', () => {
   it('exposes the frozen model metadata', () => {
     expect(publicModel.version.modelId).toBe('FAIR-QK-2.0');
-    expect(publicModel.version.modelVersion).toBe('2.0.0');
-    expect(publicModel.version.calibrationVersion).toBe('CAL-2.0');
-    expect(publicModel.version.defaultIterations).toBe(5000);
+    expect(publicModel.version.modelVersion).toBe('2.5.0');
+    expect(publicModel.version.calibrationVersion).toBe('CAL-3.4');
+    expect(publicModel.version.defaultIterations).toBe(10000);
     expect(publicModel.version.retentionMode).toBe('zero-retention');
     expect(publicModel.version.lossThresholds).toContain(1_000_000);
   });
@@ -46,10 +46,10 @@ describe('public model adapter', () => {
     }
   });
 
-  it('defines eight organisation-profile questions, one of them optional', () => {
-    expect(publicModel.profileQuestions).toHaveLength(8);
-    expect(publicModel.profileQuestions.filter((question) => question.required)).toHaveLength(7);
-    expect(publicModel.profileQuestions.filter((question) => !question.required).map((q) => q.code)).toEqual(['QP8']);
+  it('defines eleven organisation-profile questions, three of them optional', () => {
+    expect(publicModel.profileQuestions).toHaveLength(11);
+    expect(publicModel.profileQuestions.filter((question) => question.required)).toHaveLength(8);
+    expect(publicModel.profileQuestions.filter((question) => !question.required).map((q) => q.code)).toEqual(['QP8', 'QP10', 'QP11']);
   });
 
   it('resolves every option set referenced by the model', () => {
@@ -72,7 +72,7 @@ describe('public model adapter', () => {
     }
     expect(publicModel.content.disclaimer.paragraphs.length).toBeGreaterThanOrEqual(10);
     expect(publicModel.content.privacyNotice.statement).toContain('does not store');
-    expect(publicModel.content.reportLabels.title).toBe('Indicative FAIR QuickRisk Assessment');
+    expect(publicModel.content.reportLabels.title).toBe('Indicative QuickRisk Assessment');
   });
 
   it('does not expose calibration values to the browser', () => {
@@ -87,22 +87,22 @@ describe('questionnaire flow', () => {
   const steps = buildQuestionSteps(publicModel);
 
   it('builds a flat sequence of profile questions followed by scenario questions', () => {
-    expect(steps).toHaveLength(8 + 5 * 2);
-    expect(steps.slice(0, 8).every((step) => step.kind === 'profile')).toBe(true);
-    expect(steps[8]?.scenarioCode).toBe('S1');
-    expect(steps[17]?.scenarioCode).toBe('S5');
-    expect(steps[17]?.sectionLabel).toBe('DDoS / service disruption');
+    expect(steps).toHaveLength(11 + 5 * 2);
+    expect(steps.slice(0, 11).every((step) => step.kind === 'profile')).toBe(true);
+    expect(steps[11]?.scenarioCode).toBe('S1');
+    expect(steps[19]?.scenarioCode).toBe('S5');
+    expect(steps[19]?.sectionLabel).toBe('DDoS / service disruption');
   });
 
   it('computes progress from the model, not from an estimate', () => {
     const progress = questionnaireProgress(steps, {}, {}, 0);
-    expect(progress.total).toBe(18);
+    expect(progress.total).toBe(21);
     expect(progress.position).toBe(1);
     expect(progress.percent).toBe(0);
 
     const answered = questionnaireProgress(steps, { QP1: '50_250M', QP2: 'HIGH' }, {}, 3);
     expect(answered.answered).toBe(2);
-    expect(answered.percent).toBe(17);
+    expect(answered.percent).toBe(14);
   });
 
   it('requires every required answer before the questionnaire is complete', () => {

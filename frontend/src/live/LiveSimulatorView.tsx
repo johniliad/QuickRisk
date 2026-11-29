@@ -137,7 +137,7 @@ export function LiveSimulatorView() {
           title="Live overlays a SOC simulation on a QuickRisk baseline"
           description="Live does not invent a baseline. It takes the indicative annual exposure and the selected scenario from a completed QuickRisk assessment, then applies synthetic SOC observations and simulated response actions on top of them."
           steps={[
-            'Answer the assessment in this tab — 18 questions, about 10 minutes.',
+            'Answer the assessment in this tab — 18 required questions plus up to 3 optional cost questions, about 10–15 minutes.',
             'Review the indicative exposure and note the scenario you want to simulate.',
             'Return to Live and record SOC observations against that baseline.',
           ]}
@@ -242,7 +242,9 @@ export function LiveSimulatorView() {
           provenance={liveOverlayEalProvenance({
             socMultiplier: result.socMultiplier,
             baselineEal: result.baselineEal,
+            baselineShortHorizonExposure: result.baselineShortHorizonExposure,
             realTimeEal: result.realTimeEal,
+            shortHorizonDays: result.shortHorizonDays,
             currencySymbol: symbol,
           })}
         />

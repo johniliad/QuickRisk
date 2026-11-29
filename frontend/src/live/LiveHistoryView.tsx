@@ -94,7 +94,7 @@ export function LiveHistoryView() {
           <CardTitle>Assessments in this session</CardTitle>
           <p className="m-0 text-small text-muted">
             Clearing cookies, changing browser or using another device ends access to this history. A share
-            link remains valid until it is revoked.
+            link remains valid until it is revoked, the assessment is archived or a configured share expiry is reached.
           </p>
         </CardHeader>
         <CardContent>
@@ -111,7 +111,7 @@ export function LiveHistoryView() {
                     <TableHeaderCell>Title / scenario</TableHeaderCell>
                     <TableHeaderCell>Risk</TableHeaderCell>
                     <TableHeaderCell>Multiplier</TableHeaderCell>
-                    <TableHeaderCell>Real-Time EAL</TableHeaderCell>
+                    <TableHeaderCell>Exposure overlay</TableHeaderCell>
                     <TableHeaderCell>Status</TableHeaderCell>
                     <TableHeaderCell>Actions</TableHeaderCell>
                   </TableRow>
@@ -132,7 +132,12 @@ export function LiveHistoryView() {
                         {entry.realTimeRisk} — {entry.riskBand}
                       </TableCell>
                       <TableCell>{entry.socMultiplier.toFixed(2)}x</TableCell>
-                      <TableCell>{formatMoney(entry.realTimeEal)}</TableCell>
+                      <TableCell>
+                        {formatMoney(entry.realTimeEal)}
+                        <span className="block text-micro text-muted">
+                          {entry.methodologyVersion === '1.0' ? 'legacy annual overlay' : '30-day overlay'}
+                        </span>
+                      </TableCell>
                       <TableCell>{entry.status}</TableCell>
                       <TableCell>
                         <div className="flex flex-wrap gap-1">

@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — percentile and summary statistics.
+ * QuickRisk — percentile and summary statistics.
  *
  * All functions operate on plain float arrays held in memory for the duration of
  * a single request. Nothing here writes to disk.
@@ -125,7 +125,7 @@ final class QkPercentile
         float $z = 1.959963984540054
     ): array {
         if ($trials <= 0) {
-            return ['lower' => 0.0, 'upper' => 1.0, 'estimate' => 0.0, 'successes' => 0, 'trials' => 0];
+            return ['lower' => 0.0, 'upper' => 1.0, 'estimate' => 0.0, 'successes' => 0, 'trials' => 0, 'intervalBasis' => 'iid-bernoulli-simulated-years'];
         }
         $successes = max(0, min($trials, $successes));
         $estimate = $successes / $trials;
@@ -142,6 +142,7 @@ final class QkPercentile
             'estimate' => $estimate,
             'successes' => $successes,
             'trials' => $trials,
+            'intervalBasis' => 'iid-bernoulli-simulated-years',
         ];
     }
 
@@ -255,6 +256,69 @@ final class QkPercentile
             'overflowFrom' => round($upperBound, 2),
             'overflowCount' => $overflowCount,
             'binWidth' => round($binWidth, 2),
+        ];
+    }
+
+    /**
+     * Monte Carlo error of a reported mean, with the decision rule and its estimator attached.
+     *
+     * The standard error of a simulated mean is not the same quantity as the posterior spread: it
+     * describes how precisely this run located the mean of the model it sampled. Reporting the
+     * relative error, the configured threshold, an explicit `informative` flag **and the estimator
+     * basis** keeps that distinction visible, and stops an IID assumption from being read as a
+     * property of the evidence (M-3).
+     *
+     * `basis` must name the estimator that produced `$standardError`:
+     *
+     * * `conditional-iid-years` — years are independent draws conditional on one parameter value.
+     * * `weighted-particles` — the bound comes from the particle weights; it is an upper bound.
+     * * `systematic-resample-duplicates` — the sample contains duplicated ancestors, so an IID
+     *   standard error understates the error and the block is never informative.
+     *
+     * @return array{relativeError:float|null,informative:bool,threshold:float,basis:string,iterations:int,interpretation:string,reason:string}
+     */
+    public static function monteCarloError(
+        float $mean,
+        ?float $standardError,
+        int $iterations,
+        float $threshold,
+        string $basis
+    ): array {
+        $draws = max(0, $iterations);
+        $limit = is_finite($threshold) && $threshold > 0.0 ? $threshold : 0.05;
+        $resampled = $basis === 'systematic-resample-duplicates';
+        $interpretation = $resampled
+            ? 'upper-bound-on-numerical-error'
+            : 'standard-error-of-the-reported-mean';
+
+        if (!is_finite($mean) || $mean <= 0.0 || $draws < 2 || $standardError === null
+            || !is_finite($standardError)) {
+            return [
+                'relativeError' => null,
+                'informative' => false,
+                'threshold' => $limit,
+                'basis' => $basis,
+                'iterations' => $draws,
+                'interpretation' => $interpretation,
+                'reason' => 'A relative standard error is undefined without a positive mean, a finite standard error and at least two simulated years.',
+            ];
+        }
+        $error = max(0.0, $standardError);
+        $relative = $error / $mean;
+        $informative = !$resampled && $relative <= $limit;
+
+        return [
+            'relativeError' => $relative,
+            'informative' => $informative,
+            'threshold' => $limit,
+            'basis' => $basis,
+            'iterations' => $draws,
+            'interpretation' => $interpretation,
+            'reason' => $resampled
+                ? 'The sample contains duplicated posterior ancestors, so an independent-years standard error would understate the error; raise the iteration count or report the estimate with its posterior interval.'
+                : ($relative <= $limit
+                    ? 'The standard error of the mean is within the configured share of the mean.'
+                    : 'The standard error of the mean exceeds the configured share of the mean; raise the iteration count before relying on the central estimate.'),
         ];
     }
 

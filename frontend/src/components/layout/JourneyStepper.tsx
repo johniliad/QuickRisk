@@ -107,8 +107,8 @@ export function JourneyStepper() {
                   type="button"
                   title={
                     hasResults
-                      ? 'Branch A — quickrisk live: overlay synthetic SOC evidence on this assessment'
-                      : 'Complete the assessment to unlock QuickRisk Live (SOC overlay)'
+                      ? 'Branch A — quickrisk live: apply a synthetic 30-day SOC overlay to this assessment'
+                      : 'Complete the assessment to unlock QuickRisk Live (30-day SOC overlay)'
                   }
                   className="rounded-control border border-accent-strong/40 px-1.5 py-0.5 text-micro font-bold uppercase tracking-[0.06em] text-accent-strong hover:bg-accent-soft"
                   onClick={() => setView('live')}

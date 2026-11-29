@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — the response security-header policy.
+ * QuickRisk — the response security-header policy.
  *
  * This file is the PHP half of one policy that is also served by Apache. The
  * authoritative browser policy is the `Header always set` block in server/.htaccess,

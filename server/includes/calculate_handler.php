@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — calculation orchestration.
+ * QuickRisk — calculation orchestration.
  *
  * Separated from the HTTP entry point so that the same code path can be executed
  * from the command line by the test suite and the release tools. Nothing in this
@@ -39,14 +39,35 @@ function qk_load_inference(array $config, QkModel $model): QkInferenceRepository
 }
 
 /**
- * Generates a calculation seed that exists only in process memory.
+ * Derives the default calculation seed from the complete validated assessment and the exact
+ * numerical identity of the model artefacts.
  *
- * The seed is never returned to the browser, never logged and never stored, so no
- * user assessment can be reconstructed or replayed afterwards.
+ * Identical answers under an identical calculation configuration therefore produce identical output
+ * on every request, while a changed answer, calculation-relevant parameter, algorithm contract or
+ * iteration count selects a different deterministic stream. Provenance corrections inside
+ * `parameters.json` are hashed separately and deliberately do not reseed an otherwise identical
+ * calculation. The seed is still disclosed in the transient response but is never stored. A seed
+ * explicitly supplied by an internal replay/test harness continues to take precedence.
+ *
+ * @param array<string,mixed> $validated
+ * @param array<string,mixed> $config
  */
-function qk_generate_seed(): int
+function qk_deterministic_seed(array $validated, QkModel $model, QkInferenceRepository $inference, array $config, int $iterations): int
 {
-    return random_int(1, 2147483646);
+    $parameters = $model->parameters();
+    $digest = hash('sha256', qk_canonical_json([
+        'input' => $validated,
+        'iterations' => $iterations,
+        'algorithmVersion' => (string) ($parameters['engineLimits']['algorithmVersion'] ?? 'QKE-2.5.0'),
+        'modelVersion' => (string) ($model->versionMeta()['modelVersion'] ?? ''),
+        'schemaVersion' => (string) ($model->versionMeta()['schemaVersion'] ?? ''),
+        'parametersCalculationHash' => qk_parameter_calculation_hash($parameters),
+        'packageDigest' => (string) ($inference->metadata()['packageDigest'] ?? ''),
+        'schema' => 'quickrisk-deterministic-seed-v2',
+    ]), true);
+    $parts = unpack('N', substr($digest, 0, 4));
+
+    return ((int) ($parts[1] ?? 0) % 2147483646) + 1;
 }
 
 /**
@@ -56,26 +77,127 @@ function qk_generate_seed(): int
  * @param array<string,mixed> $payload
  * @return array<string,mixed>
  */
-function qk_handle_calculation(array $config, array $payload, ?int $iterations = null, ?int $seed = null): array
+function qk_handle_calculation(array $config, array $payload, ?int $iterations = null, ?int $seed = null, ?QkProgressReporter $progress = null): array
 {
     $model = qk_load_model($config);
 
     $validated = QkValidation::validatePayload($model, $payload);
     unset($payload);
-    $actualSeed = $seed ?? qk_generate_seed();
+    $progress?->add(2.0, 'validation', 'Assessment validated');
     $inference = qk_load_inference($config, $model);
+    $resolvedIterations = $iterations ?? $model->defaultIterations();
+    $actualSeed = $seed ?? qk_deterministic_seed($validated, $model, $inference, $config, $resolvedIterations);
 
     $response = QkRiskEngine::calculateAssessment(
         $model,
         $inference,
         $validated,
         $actualSeed,
-        $iterations
+        $iterations,
+        $progress
     );
 
     unset($validated, $seed);
 
     return $response;
+}
+
+/**
+ * Streams one calculation as newline-delimited JSON.
+ *
+ * The transport is still one stateless POST: no job id, queue, session, file or stored assessment
+ * is created. Progress events use a deterministic 100-unit work model. Validation/security failures
+ * that occur after streaming begins are emitted as terminal `error` events rather than exposing
+ * internals or pretending that a partial result exists.
+ *
+ * @param array<string,mixed> $config
+ * @param array<string,mixed> $server
+ */
+function qk_dispatch_calculation_stream(
+    array $config,
+    array $server,
+    ?string $rawBody = null,
+    ?int $iterations = null,
+    ?int $seed = null
+): void {
+    $emit = null;
+    $streamStarted = false;
+    try {
+        QkHttp::requirePost($server);
+        QkCsrf::assertTrustedRequest($config, $server);
+        QkRateLimiter::assertWithinLimit($config, QkHttp::clientIp($config, $server));
+        $payload = QkHttp::readJsonBody($config, $server, $rawBody);
+
+        QkHttp::securityHeaders($config, $server);
+        QkHttp::setHeader('Content-Type', 'application/x-ndjson; charset=utf-8');
+        QkHttp::setHeader('Cache-Control', 'no-store, no-transform');
+        QkHttp::setHeader('X-Accel-Buffering', 'no');
+        if (PHP_SAPI !== 'cli' && !headers_sent()) {
+            http_response_code(200);
+        }
+        @ini_set('zlib.output_compression', '0');
+        while (PHP_SAPI !== 'cli' && ob_get_level() > 0) {
+            @ob_end_flush();
+        }
+
+        $emit = static function (array $event): void {
+            echo json_encode($event, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES) . "\n";
+            if (PHP_SAPI !== 'cli') {
+                @flush();
+            }
+        };
+        $streamStarted = true;
+        $emit([
+            'type' => 'start',
+            'progress' => 0,
+            'totalUnits' => 100,
+            'unitBasis' => 'deterministic-weighted-calculation-work-units',
+            'streamFormat' => 'quickrisk-calculation-ndjson-v1',
+        ]);
+        $progress = new QkProgressReporter($emit);
+        $concurrencyLocks = QkRateLimiter::acquireConcurrency($config, QkHttp::clientIp($config, $server));
+        try {
+            $response = qk_handle_calculation($config, $payload, $iterations, $seed, $progress);
+        } finally {
+            QkRateLimiter::releaseConcurrency($concurrencyLocks);
+        }
+        unset($payload);
+        $progress->complete('finalising', 'Finalising response');
+        $emit(['type' => 'result', 'payload' => $response]);
+        QkLog::event('CALCULATION_COMPLETED', $config);
+        return;
+    } catch (Throwable $exception) {
+        if ($exception instanceof QkRequestException) {
+            $status = $exception->httpStatus();
+            $error = ['code' => $exception->errorCode(), 'message' => $exception->getMessage()];
+            if ($exception->errorCode() === 'RATE_LIMITED') {
+                $error['retryAfter'] = (int) ($config['rateLimit']['windowSeconds'] ?? 300);
+            }
+        } elseif ($exception instanceof QkValidationException) {
+            $status = 422;
+            $error = ['code' => $exception->errorCode(), 'message' => $exception->getMessage()];
+        } elseif ($exception instanceof QkModelException) {
+            $status = 503;
+            $error = [
+                'code' => 'MODEL_UNAVAILABLE',
+                'message' => 'The risk model is temporarily unavailable. Please try again later.',
+            ];
+        } else {
+            $status = 500;
+            $error = [
+                'code' => 'CALCULATION_FAILED',
+                'message' => 'The calculation could not be completed. Please try again.',
+            ];
+        }
+
+        if ($streamStarted && $emit !== null) {
+            $emit(['type' => 'error', 'httpStatus' => $status, 'error' => $error]);
+            return;
+        }
+
+        QkLog::event((string) ($error['code'] ?? 'CALCULATION_FAILED'), $config);
+        QkHttp::sendJson(['status' => 'error', 'error' => $error], $status, $config);
+    }
 }
 
 /**
@@ -103,7 +225,12 @@ function qk_dispatch_calculation(
         QkRateLimiter::assertWithinLimit($config, QkHttp::clientIp($config, $server));
 
         $payload = QkHttp::readJsonBody($config, $server, $rawBody);
-        $response = qk_handle_calculation($config, $payload, $iterations, $seed);
+        $concurrencyLocks = QkRateLimiter::acquireConcurrency($config, QkHttp::clientIp($config, $server));
+        try {
+            $response = qk_handle_calculation($config, $payload, $iterations, $seed);
+        } finally {
+            QkRateLimiter::releaseConcurrency($concurrencyLocks);
+        }
         unset($payload);
 
         QkLog::event('CALCULATION_COMPLETED', $config);

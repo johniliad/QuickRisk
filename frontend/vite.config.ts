@@ -5,6 +5,7 @@ import { fileURLToPath, URL } from 'node:url';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig, type Plugin } from 'vite';
+import { findStartTags, type HtmlStartTag } from './shared/htmlTags';
 
 /**
  * Adds Subresource Integrity to every same-origin script and stylesheet that an HTML
@@ -70,32 +71,38 @@ function subresourceIntegrity(): Plugin {
         }
 
         const html = readFileSync(file, 'utf8');
-        const withIntegrity = html.replace(
-          /<(script|link)\b([^>]*)>/g,
-          (tag: string, name: string, attributes: string) => {
-            if (/\bintegrity\s*=/.test(attributes)) {
-              return tag;
-            }
-            if (name === 'link' && !/\brel\s*=\s*"(?:stylesheet|modulepreload)"/i.test(attributes)) {
-              return tag;
-            }
-            const reference = /\b(?:src|href)\s*=\s*"([^"]+)"/i.exec(attributes);
-            if (reference === null) {
-              return tag;
-            }
-            const url = reference[1];
-            if (!url.startsWith('/') || url.startsWith('//')) {
-              return tag;
-            }
-            const path = url.startsWith(base) ? url.slice(base.length) : url.replace(/^\//, '');
-            const integrity = hashes.get(path);
-            if (integrity === undefined) {
-              return tag;
-            }
+        const addIntegrity = (tag: HtmlStartTag): string => {
+          const original = html.slice(tag.start, tag.end);
+          if (/\bintegrity\s*=/i.test(tag.attributes)) {
+            return original;
+          }
+          if (tag.name === 'link' && !/\brel\s*=\s*"(?:stylesheet|modulepreload)"/i.test(tag.attributes)) {
+            return original;
+          }
+          const reference = /\b(?:src|href)\s*=\s*"([^"]+)"/i.exec(tag.attributes);
+          if (reference === null) {
+            return original;
+          }
+          const url = reference[1] as string;
+          if (!url.startsWith('/') || url.startsWith('//')) {
+            return original;
+          }
+          const path = url.startsWith(base) ? url.slice(base.length) : url.replace(/^\//, '');
+          const integrity = hashes.get(path);
+          if (integrity === undefined) {
+            return original;
+          }
 
-            return `<${name}${attributes} integrity="${integrity}">`;
-          },
-        );
+          return `<${tag.name}${tag.attributes} integrity="${integrity}">`;
+        };
+
+        let withIntegrity = '';
+        let cursor = 0;
+        for (const tag of findStartTags(html, ['script', 'link'])) {
+          withIntegrity += html.slice(cursor, tag.start) + addIntegrity(tag);
+          cursor = tag.end;
+        }
+        withIntegrity += html.slice(cursor);
 
         if (withIntegrity !== html) {
           writeFileSync(file, withIntegrity, 'utf8');
@@ -106,7 +113,7 @@ function subresourceIntegrity(): Plugin {
 }
 
 /**
- * FAIR QuickRisk — production build configuration.
+ * QuickRisk — production build configuration.
  *
  * The build emits static HTML/CSS/JavaScript only. No Node.js runtime, application
  * server or development server is required in production; Apache serves the output

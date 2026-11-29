@@ -188,6 +188,11 @@ const contentSchema = z.object({
     title: z.string().min(1),
     statement: z.string().min(1),
   }),
+  portfolioAttribution: z.object({
+    policy: z.string().min(1),
+    title: z.string().min(1),
+    statement: z.string().min(1),
+  }),
   outOfScope: z.array(z.string().min(1)).min(1),
   evidenceSources: z
     .array(
@@ -276,6 +281,7 @@ function parsePublicModel(raw: unknown): PublicModel {
     limitations: content.limitations,
     confidenceNotice: content.confidenceNotice,
     annualisationNotice: content.annualisationNotice,
+    portfolioAttribution: content.portfolioAttribution,
     outOfScope: content.outOfScope,
     evidenceSources: content.evidenceSources,
     reportLabels: content.reportLabels,

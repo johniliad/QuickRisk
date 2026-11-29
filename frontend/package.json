@@ -1,9 +1,9 @@
 {
   "name": "fair-quickrisk-frontend",
   "private": true,
-  "version": "1.3.5",
+  "version": "1.4.0",
   "type": "module",
-  "description": "FAIR QuickRisk — React + TypeScript frontend (build-time only; static assets in production).",
+  "description": "QuickRisk — React + TypeScript frontend (build-time only; static assets in production).",
   "license": "Apache-2.0",
   "scripts": {
     "dev": "vite",

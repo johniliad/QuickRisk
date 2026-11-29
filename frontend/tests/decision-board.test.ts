@@ -160,7 +160,7 @@ describe('Board Risk Pack model', () => {
   });
 
   it('describes a treatment effect as a range on the driver it changes', () => {
-    expect(modeledEffect(treatment())).toBe('loss magnitude 25%–65%');
+    expect(modeledEffect(treatment())).toBe('primary operational loss magnitude 25%–65%');
     expect(
       modeledEffect(
         treatment({
@@ -170,7 +170,7 @@ describe('Board Risk Pack model', () => {
           },
         }),
       ),
-    ).toBe('event frequency 10%–35%; loss magnitude 0%–20%');
+    ).toBe('material loss-event frequency 10%–35%; primary operational loss magnitude 0%–20%');
   });
 
   it('labels user-defined treatments and states the evidence quality', () => {

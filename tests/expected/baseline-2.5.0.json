@@ -1,0 +1,140 @@
+{
+    "modelId": "FAIR-QK-2.0",
+    "modelVersion": "2.5.0",
+    "schemaVersion": "2.5.0",
+    "calibrationVersion": "CAL-3.4",
+    "generatedAt": "2026-11-28T11:26:45Z",
+    "generator": "tools/generate-baseline.php",
+    "fixture": {
+        "profileAnswers": {
+            "QP1": "50_250M",
+            "QP9": "MEDIUM_50_249",
+            "QP2": "HIGH",
+            "QP3": "SIGNIFICANT",
+            "QP4": "SIGNIFICANT",
+            "QP5": "MODERATE",
+            "QP6": "MODERATE",
+            "QP7": "MODERATE",
+            "QP8": "100_500K",
+            "QP10": "50_250K",
+            "QP11": "50_250K"
+        },
+        "scenarioAnswers": {
+            "S1": {
+                "S1A": "POSSIBLE",
+                "S1B": "SIGNIFICANT"
+            },
+            "S2": {
+                "S2A": "POSSIBLE",
+                "S2B": "SIGNIFICANT"
+            },
+            "S3": {
+                "S3A": "POSSIBLE",
+                "S3B": "SIGNIFICANT"
+            },
+            "S4": {
+                "S4A": "POSSIBLE",
+                "S4B": "SIGNIFICANT"
+            },
+            "S5": {
+                "S5A": "POSSIBLE",
+                "S5B": "SIGNIFICANT"
+            }
+        },
+        "seed": 20261029,
+        "iterations": 5000
+    },
+    "tolerances": {
+        "expectedAnnualLoss": 0.02,
+        "percentiles": 0.03,
+        "thresholdProbability": 0.05,
+        "portfolio": 0.02
+    },
+    "portfolio": {
+        "expectedAnnualLoss": 491378.9959117884,
+        "confidenceScore": 85,
+        "confidenceLevel": "Medium"
+    },
+    "scenarios": {
+        "S1": {
+            "expectedAnnualLoss": 118454.68257611869,
+            "p10": 0,
+            "p50": 0,
+            "p90": 0,
+            "expectedLossEventFrequency": 0.10300081636571917,
+            "expectedLossMagnitude": 1150036.3468531002,
+            "confidenceScore": 85,
+            "thresholdProbabilities": {
+                "100000": 0.0908,
+                "500000": 0.0714,
+                "1000000": 0.0446,
+                "5000000": 0.0006,
+                "10000000": 0.0002
+            }
+        },
+        "S2": {
+            "expectedAnnualLoss": 105757.52115995408,
+            "p10": 0,
+            "p50": 0,
+            "p90": 198739.52966198797,
+            "expectedLossEventFrequency": 0.12003513997925015,
+            "expectedLossMagnitude": 881054.674308172,
+            "confidenceScore": 85,
+            "thresholdProbabilities": {
+                "100000": 0.1046,
+                "500000": 0.076,
+                "1000000": 0.0358,
+                "5000000": 0.0004,
+                "10000000": 0
+            }
+        },
+        "S3": {
+            "expectedAnnualLoss": 113446.62029825624,
+            "p10": 0,
+            "p50": 0,
+            "p90": 166584.24997449745,
+            "expectedLossEventFrequency": 0.11993206931888542,
+            "expectedLossMagnitude": 945923.9796539729,
+            "confidenceScore": 85,
+            "thresholdProbabilities": {
+                "100000": 0.1036,
+                "500000": 0.0724,
+                "1000000": 0.0376,
+                "5000000": 0.0006,
+                "10000000": 0
+            }
+        },
+        "S4": {
+            "expectedAnnualLoss": 62191.15271284771,
+            "p10": 0,
+            "p50": 0,
+            "p90": 0,
+            "expectedLossEventFrequency": 0.07461683537157132,
+            "expectedLossMagnitude": 833473.4702048522,
+            "confidenceScore": 85,
+            "thresholdProbabilities": {
+                "100000": 0.0684,
+                "500000": 0.045,
+                "1000000": 0.0198,
+                "5000000": 0,
+                "10000000": 0
+            }
+        },
+        "S5": {
+            "expectedAnnualLoss": 91529.01916461179,
+            "p10": 0,
+            "p50": 0,
+            "p90": 327487.10654882994,
+            "expectedLossEventFrequency": 0.14590335156449655,
+            "expectedLossMagnitude": 627326.3649063703,
+            "confidenceScore": 85,
+            "thresholdProbabilities": {
+                "100000": 0.1376,
+                "500000": 0.0752,
+                "1000000": 0.0328,
+                "5000000": 0.0002,
+                "10000000": 0
+            }
+        }
+    }
+}

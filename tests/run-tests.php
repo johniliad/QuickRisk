@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — test runner.
+ * QuickRisk — test runner.
  *
  * Usage:  php tests/run-tests.php [name-filter]
  *
@@ -58,7 +58,7 @@ foreach ($tests as $name => $callable) {
 $elapsed = microtime(true) - $startedAt;
 
 echo "\n" . str_repeat('-', 90) . "\n";
-printf("FAIR QuickRisk test suite: %d passed, %d failed (%.2fs)\n", $passed, $failed, $elapsed);
+printf("QuickRisk test suite: %d passed, %d failed (%.2fs)\n", $passed, $failed, $elapsed);
 
 if ($failures !== []) {
     echo "\nFailures:\n";

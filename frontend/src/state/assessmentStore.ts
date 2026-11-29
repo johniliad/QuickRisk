@@ -54,6 +54,9 @@ interface AssessmentState {
   scenarioAnswers: ScenarioAnswers;
   organisationEvidence: OrganisationEvidence;
   status: AssessmentStatus;
+  calculationProgress: number;
+  calculationProgressExact: boolean;
+  calculationStage: string | null;
   errorMessage: string | null;
   results: CalculationResponse | null;
   selectedScenarioCode: string | null;
@@ -125,6 +128,9 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
   scenarioAnswers: {},
   organisationEvidence: EMPTY_ORGANISATION_EVIDENCE,
   status: 'idle',
+  calculationProgress: 0,
+  calculationProgressExact: false,
+  calculationStage: null,
   errorMessage: null,
   results: null,
   selectedScenarioCode: null,
@@ -269,10 +275,18 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
     };
 
     const generation = ++submissionGeneration;
-    set({ status: 'calculating', view: 'calculating', errorMessage: null });
+    set({ status: 'calculating', view: 'calculating', errorMessage: null, calculationProgress: 0, calculationProgressExact: false, calculationStage: null });
 
     try {
-      const results = await requestCalculation(request);
+      const results = await requestCalculation(request, (progress) => {
+        if (generation === submissionGeneration) {
+          set({
+            calculationProgress: progress.progress,
+            calculationProgressExact: progress.exact,
+            calculationStage: progress.stage ?? null,
+          });
+        }
+      });
       if (generation !== submissionGeneration) {
         return;
       }
@@ -281,6 +295,9 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
         view: 'results',
         results,
         selectedScenarioCode: results.scenarios[0]?.code ?? null,
+        calculationProgress: 100,
+        calculationProgressExact: true,
+        calculationStage: 'complete',
         errorMessage: null,
       });
     } catch (error) {
@@ -317,6 +334,9 @@ export const useAssessmentStore = create<AssessmentState>((set, get) => ({
       scenarioAnswers: {},
       organisationEvidence: EMPTY_ORGANISATION_EVIDENCE,
       status: 'idle',
+      calculationProgress: 0,
+      calculationProgressExact: false,
+      calculationStage: null,
       errorMessage: null,
       results: null,
       selectedScenarioCode: null,

@@ -31,7 +31,7 @@ final class QkRequestException extends RuntimeException
 }
 
 /**
- * FAIR QuickRisk — HTTP helpers for the calculation endpoint.
+ * QuickRisk — HTTP helpers for the calculation endpoint.
  *
  * Every response is JSON, cacheable-never, and free of internal detail. Request
  * bodies are read once, validated, processed in memory and then released.

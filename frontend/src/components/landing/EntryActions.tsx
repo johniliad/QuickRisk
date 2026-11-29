@@ -20,7 +20,7 @@ import { useAssessmentStore } from '@/state/assessmentStore';
  *
  * The landing page used to offer one button. That meant the cheapest way to see a dashboard —
  * a sample — was unavailable, and a visitor who only wanted a sanity check had to commit to
- * eighteen questions. Each action below ends at the same disclaimer gate: none of them
+ * the questionnaire. Each action below ends at the same disclaimer gate: none of them
  * acknowledges the disclaimer or calculates on the visitor's behalf.
  */
 const entryIcons: Record<LandingEntryKey, typeof Sparkles> = {

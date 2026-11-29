@@ -37,8 +37,8 @@ database, are described in Section 8 and `requirements/QUICKRISK_LIVE.md` §6–
 | HTTPS only | `QkCsrf::assertHttps()` rejects non-TLS requests when `requireHttps` is enabled; `Strict-Transport-Security: max-age=31536000; includeSubDomains` is served from the web-root policy on every response, and from PHP over TLS. The Cloudflare edge returns the same value (verified 2026-11-19) |
 | `Cache-Control: no-store, no-cache, must-revalidate, max-age=0` | `QkHttp::CACHE_HEADERS` and the configured `headers` map, asserted by a test |
 | `Pragma: no-cache` | Same |
-| Secure security headers | `Content-Security-Policy` (no inline keyword; inline style blocks by sha256), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Permissions-Policy`, and every `Access-Control-Allow-*` header removed |
-| Subresource Integrity | The build writes `integrity="sha384-…"` on every emitted script and stylesheet |
+| Secure security headers | `Content-Security-Policy` (no inline keyword; inline style blocks by sha256, extracted by a scanner rather than a tag regex), `X-Content-Type-Options`, `Referrer-Policy: no-referrer`, `X-Frame-Options: DENY`, `Cross-Origin-Opener-Policy`, `Cross-Origin-Resource-Policy: same-origin`, `X-Permitted-Cross-Domain-Policies: none`, `Permissions-Policy`, and every `Access-Control-Allow-*` header removed |
+| Subresource Integrity | The build writes `integrity="sha384-…"` on every emitted script and stylesheet. Tag injection uses an explicit single-pass scanner (`frontend/shared/htmlTags.ts`), not a tag-matching regular expression, so an attribute value containing `>` cannot corrupt the document; `tools/verify-live-headers.mjs` independently re-reads the served page and fails the deployment when a resource lacks a digest |
 | No PHP session for assessment state | `session.use_cookies=0`, `session.auto_start=0`; no session call anywhere |
 | No authentication or assessment cookie | The questionnaire browser sends `credentials: 'omit'` and the questionnaire server never sets a cookie. The separate Live/Decision anonymous session cookie is covered in Section 8 |
 | No browser storage of assessment data | Zustand without persistence middleware; build-time guard script |
@@ -53,12 +53,13 @@ database, are described in Section 8 and `requirements/QUICKRISK_LIVE.md` §6–
 | No request/response body logging | No body logging exists; the documented vhost `LogFormat` records the request line only |
 | Error handling never leaks internals | Fixed JSON error codes and generic messages; `display_errors=0`; exceptions are caught and mapped; validation messages never echo submitted values (asserted by a test) |
 | No SQL string concatenation | The questionnaire/calculator uses no database at all; Live and Decision Lab use PDO prepared statements (Section 8) |
-| No third-party analytics/telemetry/session replay | None included; the questionnaire frontend makes exactly one network request, to its own endpoint. Live and Decision Lab make same-origin API requests only |
+| No third-party analytics/telemetry/session replay | None included; the questionnaire calculation uses exactly one same-origin POST to its own endpoint. Live and Decision Lab make same-origin API requests only |
 | No server-side temporary files, reports or PDFs | Reports are rendered and printed in the browser |
-| No queues, jobs, webhooks or email | None exist |
+| No queues, jobs, webhooks or email | None exist. Streamed progress is emitted within the original stateless POST and creates no job or stored progress |
 | No secrets in the web root or repository | Configuration lives in `includes/config.php` (denied by `.htaccess`) with deployment overrides in `~/quickrisk-config/config.php`, outside the web root. No credential is committed |
 | Least privilege | `~/fairquickmodel/` is read-only for the PHP process; no write access is required at runtime |
-| Model files never exposed | The model lives outside the document root; `.htaccess` also denies `.json` in defence in depth |
+| Model files never exposed | The model lives outside the document root; `.htaccess` also denies `.json` in defence in depth, with the generated provenance-only `evidence-atlas.json` as the single deliberate public exception |
+| Public evidence atlas contains provenance only | `evidence-atlas.json` exposes source roles, EM-1.0 metadata and evidence-file hashes; tests assert that fitted draws and server-only parameter fields are absent |
 | Model files never modified at runtime | The loader is read-only and the directory is not writable by PHP |
 
 ## 3. Defence in depth
@@ -72,7 +73,7 @@ database, are described in Section 8 and `requirements/QUICKRISK_LIVE.md` §6–
 3. **Schema**: strict allow-list validation; unexpected fields are rejected, not ignored.
 4. **Engine**: typed ranges, clamps, finite-value guarantees; a malformed model fails the
    request instead of producing a wrong number.
-5. **Response**: `no-store`, JSON only, no internal identifiers or persisted seed and no stack traces. The disposable in-memory simulation seed is disclosed as `meta.simulationSeed` solely so the run can be replayed; it is generated per request and stored nowhere.
+5. **Response**: `no-store`, JSON or opt-in stateless NDJSON progress stream only, no internal identifiers or assessment record and no stack traces. The transient simulation seed is disclosed as `meta.simulationSeed` solely so the run can be replayed. When not explicitly supplied it is derived deterministically from the canonical validated input, inference-package digest, versions, iteration count and the calculation-relevant parameter hash; the questionnaire stores it nowhere. An explicitly saved Decision Lab analysis may record the same seed as provenance. Provenance-only parameter metadata does not reseed an otherwise identical calculation.
 6. **Build**: type-check, model-boundary guard, browser-storage guard, unit tests, and a PHP
    test suite that includes security payload cases.
 
@@ -124,13 +125,13 @@ explicitly saves, under the policies in `requirements/QUICKRISK_LIVE.md` §7 and
 | Transient copies in browser, OS or network memory | Outside the application's control; disclosed to the user |
 | Hosting-provider monitoring that captures traffic | Outside the application's control; disclosed to the user |
 | Legal review of the disclaimer wording | Recommended before production use; recorded in the disclaimer model content |
-| Trademark review of the "FAIR-informed" wording | Recommended before production use; the UI never implies endorsement or certification |
+| Trademark review of the "inspired by FAIR" wording | Recommended before production use; the UI never implies endorsement or certification |
 
 ## 7. Logging contract
 
 The only logging call in the application is `QkLog::event()`. It accepts a code, rejects
 anything outside a fixed allow-list, and writes the literal string
-`FAIR QuickRisk event: <CODE>`. It is impossible to pass an answer, a result, a seed, a
+`QuickRisk event: <CODE>`. It is impossible to pass an answer, a result, a seed, a
 client identifier or an exception message through it. A test asserts that `error_log` appears
 in exactly one file and with exactly that pattern.
 

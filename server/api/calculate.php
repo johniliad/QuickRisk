@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — calculation endpoint.
+ * QuickRisk — calculation endpoint.
  *
  * POST /api/calculate.php
  *
@@ -23,6 +23,12 @@ declare(strict_types=1);
 require_once dirname(__DIR__) . '/includes/bootstrap.php';
 
 $config = qk_config();
+$wantsStream = ($_GET['stream'] ?? '') === '1'
+    || str_contains(strtolower((string) ($_SERVER['HTTP_ACCEPT'] ?? '')), 'application/x-ndjson');
+if ($wantsStream) {
+    qk_dispatch_calculation_stream($config, $_SERVER);
+    return;
+}
 $result = qk_dispatch_calculation($config, $_SERVER);
 
 $payload = $result['payload'];

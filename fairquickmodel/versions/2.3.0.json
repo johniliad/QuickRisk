@@ -1,0 +1,41 @@
+{
+  "modelId": "FAIR-QK-2.0",
+  "modelVersion": "2.3.0",
+  "schemaVersion": "2.3.0",
+  "calibrationVersion": "CAL-3.2",
+  "methodologyVersion": "METH-2.1",
+  "disclaimerVersion": "DISC-2.0",
+  "applicationVersion": "1.3.5",
+  "supersedes": "2.0.0",
+  "replacesModelVersion": "2.2.0",
+  "releasedOn": "2026-11-27",
+  "releaseStatus": "provisional-release",
+  "evidencePackage": "EVID-QK-2.0.0",
+  "posteriorPackage": "PINF-QK-3.2.0",
+  "changes": [
+    "CAL-3.2 reports the predictive variance as its declared components: the aleatory variance of one simulated year at fixed parameters and the epistemic variance of the conditional mean across posterior particles, with their sum asserted against the reported total on every assessment (law of total variance, M-2).",
+    "CAL-3.2 keeps the exact posterior particle weights alongside the resampled draws, so the conditional mean, the epistemic percentiles and the sensitivity no longer depend on how many times a systematic resample duplicated an ancestor (M-3).",
+    "CAL-3.2 labels the reported Monte Carlo error with the estimator that produced it, reports simulated years rather than an independent-sample count, and never presents a figure from a duplicated-ancestor sample as informative (M-3).",
+    "CAL-3.2 removes the process-scoped reference-class cache and routes the sensitivity baseline and every answer option through one weighted integration over the same disclosed subsample, so a same-answer alternative reproduces the baseline and a warm worker cannot return a different number from a cold one (M-4).",
+    "CAL-3.2 makes the lognormal saturation monotone: every exponent at or above log(1.0e307) returns exactly 1.0e307, the analytic moments describe the bounded variable instead of returning infinity, and a second-moment function supports the variance split (M-8).",
+    "CAL-3.2 evaluates a Decision Lab treatment against the latent pre-clamp loss component (clip of the treated latent value, not the treatment of an already capped value), discloses when only the capped component was available, and derives one stream per treatment and lever so adding a treatment cannot shift another treatment's realised effect (M-9).",
+    "CAL-3.2 binds replay identity to the full package: a digest over every hashed runtime file, a hash of the runtime parameters, an explicit algorithm version and per-scenario streams derived from seed, scenario and algorithm version, plus an exact-scope replay digest that is not rounded to six decimals (M-10).",
+    "CAL-3.2 records the identification basis of the reference rate and the observation-window assumption with the numbers they govern, without changing the identification itself (M-1 reporting only)."
+  ],
+  "evidenceSources": [
+    "DSIT Cyber Security Breaches Survey 2025/2026",
+    "IBM Cost of a Data Breach Report 2025 (large-enterprise sensitivity only)",
+    "Verizon DBIR 2026 (scenario-composition sensitivity only)",
+    "ECB 2025 annual euro reference rates"
+  ],
+  "knownLimitations": [
+    "No independent organisation-level prospective loss dataset validates individual predictions.",
+    "Questionnaire-to-parameter multipliers remain elicitation assumptions.",
+    "Scenario composition is not identified by a source that covers all five annual rates.",
+    "National survey costs are perceived costs of the most disruptive incident, not audited annual total losses.",
+    "The organisation-level non-zero-cost share is used as an event-level thinning probability, which requires an unverified one-incident-per-organisation assumption.",
+    "Scenario counts are conditionally independent apart from shared parameter draws; no common-event shock is modelled.",
+    "The model remains provisional and is not a forecast, guarantee, audit or compliance determination."
+  ],
+  "calibrationChangePolicy": "Evidence, model code, posterior draws and validation gates are versioned together. A package may be active only when its calibration report is validated, non-synthetic and hash-verified."
+}

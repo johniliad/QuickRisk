@@ -23,7 +23,7 @@ $scaling = $parameters['scenarioScaling']['scenarios'];
 
 $line = static fn (string $label, string $value): string => sprintf("  %-34s %s\n", $label, $value);
 
-echo "FAIR QuickRisk — resolved calibration (" . $parameters['calibrationVersion'] . ")\n";
+echo "QuickRisk — resolved calibration (" . $parameters['calibrationVersion'] . ")\n";
 echo str_repeat('=', 84) . "\n";
 
 echo "\nModel\n";

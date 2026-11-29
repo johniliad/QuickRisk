@@ -6,6 +6,7 @@ import { ConfidenceBadge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle, DefinitionItem, DefinitionList } from '@/components/ui/card';
 import type { CalculationResponse } from '@/domain/results';
+import { hasWideMonteCarloError, monteCarloErrorShare } from '@/domain/results';
 import { formatIterations, formatMoney, formatPercent, formatTimestamp } from '@/lib/format';
 import { buildPlainSummary, precisionFor } from '@/content/plainLanguage';
 import { resultsPortfolioEalProvenance } from '@/content/dataLifecycle';
@@ -70,12 +71,67 @@ export function ExecutiveSummary({
         This is a <strong>{summary.precision}</strong> estimate.
       </p>
 
+      {hasWideMonteCarloError(portfolio.simulatedAnnualLossMean ?? portfolio.expectedAnnualLoss, portfolio.meanStandardError) ? (
+        <p
+          role="status"
+          aria-live="off"
+          title="The Monte Carlo standard error of the simulated comparison mean exceeds 5% of that mean. Increase the iteration count for a more stable numerical check. The exact weighted-particle headline does not itself have this sampling error."
+          className="m-0 inline-flex w-fit items-center gap-1.5 rounded-full border border-amber-500/40 bg-amber-50 px-2.5 py-0.5 text-micro font-medium text-amber-900"
+        >
+          <Info aria-hidden="true" className="size-3.5" />
+          Simulation check still settling: sampling error{' '}
+          {formatPercent(
+            monteCarloErrorShare(portfolio.simulatedAnnualLossMean ?? portfolio.expectedAnnualLoss, portfolio.meanStandardError) ?? 0,
+            1,
+          )}{' '}
+          of the simulated mean
+        </p>
+      ) : null}
+
+      {response.meta.engine === 'legacy-heuristic' ? (
+        <Alert tone="warning" title="Legacy calculation mode">
+          <p className="m-0">
+            These figures come from the legacy heuristic engine, not the validated posterior model. They
+            estimate an annualised exposure (event frequency multiplied by one sampled magnitude) rather
+            than a distribution of realised annual totals, so the percentiles are not comparable with a
+            posterior-model result.
+          </p>
+        </Alert>
+      ) : null}
+
+      {response.meta.evidenceStatus === 'evidence-incompatible' ? (
+        <Alert tone="danger" title="Your evidence does not fit the reference model" role="alert">
+          <p className="m-0">
+            The material-loss count you supplied is incompatible with every parameter draw in the
+            published reference package. The figures below therefore describe the reference class with
+            the mismatch disclosed; they are not an organisation-specific posterior. Re-check the count
+            before relying on this result.
+          </p>
+        </Alert>
+      ) : null}
+
+      {(portfolio.inputQualityWarnings?.length ?? 0) > 0 ? (
+        <Alert tone="warning" title="Review the cost inputs">
+          <p className="m-0">
+            One or more cost combinations look internally inconsistent. These checks are heuristic review
+            prompts only: they did not reject the answers and did not change the calculation.
+          </p>
+          <ul className="m-0 grid gap-1 pl-5">
+            {portfolio.inputQualityWarnings?.map((warning) => (
+              <li key={warning.code}>
+                <strong>{warning.questionCodes.join(', ')}:</strong> {warning.message}
+              </li>
+            ))}
+          </ul>
+        </Alert>
+      ) : null}
+
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <MetricCard
           emphasis
           label={portfolio.label}
           value={formatMoney(portfolio.expectedAnnualLoss, symbol)}
-          detail="Posterior-predictive mean of jointly simulated annual exposure estimates. Scenario and portfolio percentiles describe annual totals under the documented evidence and dependence model; they are not forecasts or organisation-specific validation."
+          detail={`Deterministic weighted-particle mean of annual exposure. The raw Monte Carlo path mean is ${formatMoney(portfolio.simulatedAnnualLossMean ?? portfolio.expectedAnnualLoss, symbol)} and is retained for Decision Lab replay reconciliation. Percentiles describe simulated annual totals under the documented evidence and dependence model; they are not forecasts or organisation-specific validation.`}
         />
         <MetricCard
           label="Worst scenario — bad year (1 in 10)"
@@ -105,8 +161,9 @@ export function ExecutiveSummary({
           detail={
             <span>
               Input quality score {portfolio.confidence.score}/100 (technical level {portfolio.confidence.level}).
-              It describes answer completeness and how wide the resulting distribution is. It is not statistical
-              confidence and not the probability that the result is correct.
+              It describes answer completeness and calibration status; predictive width is disclosed separately
+              and does not reduce the score. It is not statistical confidence and not the probability that the
+              result is correct.
               {portfolio.confidence.levelCapApplied
                 ? ` The level is capped at ${portfolio.confidence.maximumLevelWhenProvisional} while the calibration remains provisional.`
                 : ''}
@@ -141,6 +198,12 @@ export function ExecutiveSummary({
               </p>
             )}
             <p className="m-0 text-small text-muted">{portfolio.jointPercentilesNote}</p>
+            {portfolio.attribution === undefined ? null : (
+              <p className="m-0 text-small text-muted">
+                <strong>{publicModel.content.portfolioAttribution.title}.</strong>{' '}
+                {portfolio.attribution.statement}
+              </p>
+            )}
           </CardContent>
         </Card>
 
@@ -169,19 +232,19 @@ export function ExecutiveSummary({
                   </DefinitionItem>
                   {meta.inference.evidenceUpdate?.evidenceUsed === true ? (
                     <DefinitionItem term="Organisation evidence">
-                      {meta.inference.evidenceUpdate.materialLossEventCount} material loss event(s) in the last
-                      12 months; effective sample size{' '}
+                      {meta.inference.evidenceUpdate.materialLossEventCount} material loss event(s) over the declared{' '}
+                      {meta.inference.evidenceUpdate.observationWindowYears ?? 1}-year observation window; effective sample size{' '}
                       {meta.inference.evidenceUpdate.effectiveSampleSize.toFixed(0)}
                     </DefinitionItem>
                   ) : null}
                 </>
               )}
               <DefinitionItem term="Simulation">
-                {formatIterations(meta.iterations)} iterations per scenario × {meta.scenarioCount} scenarios
+                {formatIterations(meta.iterations)} joint simulated years; {meta.scenarioCount} scenarios evaluated together
               </DefinitionItem>
               {meta.simulationSeed === undefined ? null : (
                 <DefinitionItem term="Run seed">
-                  {meta.simulationSeed} (in memory only; retained nowhere)
+                  {meta.simulationSeed} (not stored by the questionnaire; an explicitly saved Decision Lab analysis records it as provenance)
                 </DefinitionItem>
               )}
               <DefinitionItem term="Calculated (UTC)">

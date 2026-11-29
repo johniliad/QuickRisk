@@ -14,12 +14,11 @@ declare(strict_types=1);
  * labelled with the evidence that actually supports it; nothing here is described as
  * "validated" unless the evidence field says so.
  *
- * A treatment is applied to the *drivers* of the QuickRisk model:
- *   frequency effect  -> the probability that a threat event becomes a loss event
- *                        (the model's susceptibility input)
- *   magnitude effect  -> the loss-magnitude anchor of every event
- * Both transformations are linear in the annual loss of an iteration, which is what makes
- * paired (common-random-number) comparison exact.
+ * A treatment is applied to the *drivers* of the QuickRisk model. On the active posterior
+ * path the frequency lever scales the material-loss-event frequency and the primary-magnitude
+ * lever scales the latent primary operational loss component; the legacy fallback exposes the
+ * corresponding analytic input scaling. The adapter preserves common random numbers rather
+ * than assuming every transformation is linear in annual loss.
  */
 
 /**
@@ -46,6 +45,23 @@ function qk_decision_treatment(
     string $group,
     array $assumptions
 ): array {
+    $componentMapping = [];
+    if (is_array($frequency)) {
+        $componentMapping['frequency'] = [
+            'modelComponent' => 'material-loss-event frequency / susceptibility lever',
+            'effectUnits' => 'relative fractional reduction before posterior treatment sampling',
+            'appliesToScenarios' => array_values($applicable),
+        ];
+    }
+    if (is_array($magnitude)) {
+        $componentMapping['primaryMagnitude'] = [
+            'modelComponent' => 'primary operational loss magnitude per material event',
+            'effectUnits' => 'relative fractional reduction before posterior treatment sampling',
+            'appliesToScenarios' => array_values($applicable),
+        ];
+    }
+    $evidenceReference = 'QuickRisk curated treatment prior in calibration/evidence/treatment-priors.json; quantitative effect is an elicitation assumption, not measured efficacy.';
+
     return [
         'id' => $id,
         'version' => '1.0',
@@ -66,7 +82,22 @@ function qk_decision_treatment(
         'assumptions' => $assumptions,
         'reviewedAt' => '2026-11-07',
         'reviewOwner' => 'QuickRisk methodology owner',
-        'evidenceReference' => 'Application assumption recorded in QuickRisk Decision Lab v1.0; not externally evidenced for this organisation.',
+        'evidenceReference' => $evidenceReference,
+        'evidenceDetails' => [
+            'schemaVersion' => 'TE-1.0',
+            'effectEvidenceStatus' => 'elicitation-assumption-no-organisation-specific-measurement',
+            'quantitativeEffectMeasured' => false,
+            'declaredEvidenceQuality' => $evidence,
+            'mechanismGroup' => $group,
+            'effectDirection' => 'relative reduction in the mapped causal component',
+            'sourceReference' => $evidenceReference,
+            'componentMapping' => $componentMapping,
+            'transportabilityLimitations' => [
+                'The numeric range is not estimated from organisations matching the user\'s size, sector or control baseline.',
+                'Effect realisation depends on implementation coverage, configuration quality and operating maturity.',
+                'Treatment interaction coverage remains an assumption ensemble rather than measured dependence.',
+            ],
+        ],
         'origin' => 'curated',
         'enabled' => true,
     ];

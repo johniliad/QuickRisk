@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — bootstrap.
+ * QuickRisk — bootstrap.
  *
  * Loads configuration and the application includes, and installs error handling
  * that can never disclose or log an assessment payload.
@@ -45,12 +45,16 @@ require_once QUICKRISK_INCLUDES . '/logging.php';
 require_once QUICKRISK_INCLUDES . '/formatting.php';
 require_once QUICKRISK_INCLUDES . '/distributions.php';
 require_once QUICKRISK_INCLUDES . '/percentile.php';
+require_once QUICKRISK_INCLUDES . '/canonical_json.php';
+require_once QUICKRISK_INCLUDES . '/parameter_identity.php';
 require_once QUICKRISK_INCLUDES . '/model_loader.php';
 require_once QUICKRISK_INCLUDES . '/modifiers.php';
 require_once QUICKRISK_INCLUDES . '/confidence.php';
+require_once QUICKRISK_INCLUDES . '/input_quality.php';
 require_once QUICKRISK_INCLUDES . '/fair_engine.php';
 require_once QUICKRISK_INCLUDES . '/inference_repository.php';
 require_once QUICKRISK_INCLUDES . '/bayesian_updater.php';
+require_once QUICKRISK_INCLUDES . '/progress.php';
 require_once QUICKRISK_INCLUDES . '/posterior_engine.php';
 require_once QUICKRISK_INCLUDES . '/risk_engine.php';
 require_once QUICKRISK_INCLUDES . '/validation.php';

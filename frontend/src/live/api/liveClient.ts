@@ -34,6 +34,9 @@ export const RISK_RESULT_SCHEMA = z.object({
   riskBand: z.enum(['Low', 'Medium', 'High', 'Critical']),
   baselineEal: z.number().min(0),
   realTimeEal: z.number().min(0),
+  baselineShortHorizonExposure: z.number().min(0).optional(),
+  shortHorizonExposure: z.number().min(0).optional(),
+  shortHorizonDays: z.number().int().min(1).max(365).optional(),
   methodologyVersion: z.string().min(1),
   trace: z.record(z.string(), z.unknown()),
 });

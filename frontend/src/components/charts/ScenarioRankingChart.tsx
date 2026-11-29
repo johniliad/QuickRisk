@@ -37,7 +37,7 @@ export function ScenarioRankingChart({
     <ChartFrame
       id="scenario-ranking"
       title="Scenario ranking by indicative annual exposure"
-      description="Indicative annual exposure is the mean of simulated annual total losses for each scenario, including zero-loss years. It is not a forecast for a specific year."
+      description="Indicative annual exposure is the exact weighted-particle expectation of annual total loss for each scenario, including zero-loss years; the simulated mean is a numerical check. It is not a forecast for a specific year."
       summary={summary}
       table={
         <TableWrap>

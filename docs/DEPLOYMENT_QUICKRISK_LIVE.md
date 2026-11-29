@@ -1,4 +1,4 @@
-# Deploying FAIR QuickRisk + QuickRisk Live + Decision Lab — first-time runbook
+# Deploying QuickRisk + QuickRisk Live + Decision Lab — first-time runbook
 
 Follow the steps in order. Every command is copy-pasteable. `HOST` is your domain,
 `USER` is your shell user, and `~/public_html/quickrisk` is the web directory used by the
@@ -41,11 +41,11 @@ apache2ctl -M 2>/dev/null | grep -Ei 'rewrite|headers|expires'
 # From the repository root
 cd frontend
 npm ci
-npm run build          # type-check, boundary/storage/licence guards, 244 unit tests, Vite build
+npm run build          # type-check, boundary/storage/licence guards, unit tests, Vite build
 cd ..
 
 php tools/validate-model.php     # 25 model gates
-php tests/run-tests.php          # 188 PHP tests (no database needed)
+php tests/run-tests.php          # PHP test suite (no database needed)
 php tools/live-smoke.php         # QuickRisk Live request flow, end to end
 php tools/decision-smoke.php     # Decision Lab compute path, end to end
 ```
@@ -88,7 +88,7 @@ FLUSH PRIVILEGES;
 No `CREATE`/`DROP`/`ALTER` privilege is needed at runtime; schema changes are applied by you, by
 hand, from the versioned files.
 
-Apply the six migrations **in order** as a MySQL administrator. The runtime account created above
+Apply the eight migrations **in order** as a MySQL administrator. The runtime account created above
 has only `SELECT/INSERT/UPDATE/DELETE`, so it cannot create the schema; keep that least-privileged
 account for the application and use an administrative account for this one-time step:
 
@@ -99,6 +99,8 @@ mysql -u MYSQL_ADMIN -p iliadis_quickrisk < database/003_seed_scenarios.sql
 mysql -u MYSQL_ADMIN -p iliadis_quickrisk < database/004_seed_scenarios_more.sql
 mysql -u MYSQL_ADMIN -p iliadis_quickrisk < database/005_decision_lab.sql
 mysql -u MYSQL_ADMIN -p iliadis_quickrisk < database/006_posterior_inference.sql
+mysql -u MYSQL_ADMIN -p iliadis_quickrisk < database/007_live_methodology_1_1.sql
+mysql -u MYSQL_ADMIN -p iliadis_quickrisk < database/008_decision_methodology_2_1.sql
 ```
 
 Confirm the seed rows:
@@ -108,8 +110,8 @@ mysql -u iliadis_quickrisk_user -p iliadis_quickrisk -e \
   "SELECT version, enabled FROM methodology_versions; SELECT version, enabled FROM decision_methodology_versions; SELECT slug, enabled FROM scenario_library ORDER BY sort_order;"
 ```
 
-Expected: one Live methodology row (`1.0`, enabled), one Decision Lab methodology row (`1.0`,
-enabled), and six scenario-library rows, all enabled.
+Expected: Live methodology `1.1` enabled (legacy `1.0` disabled for new writes), Decision Lab
+methodology `2.1` present and enabled (legacy `2.0` disabled for new writes), and six scenario-library rows, all enabled.
 
 ---
 
@@ -131,7 +133,7 @@ cat > ~/quickrisk-config/config.php <<'PHP'
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk + QuickRisk Live deployment configuration.
+ * QuickRisk + QuickRisk Live deployment configuration.
  * Never commit this file. Never place it inside the web root.
  */
 
@@ -163,7 +165,7 @@ return [
 
     'live' => [
         'requireHttps' => true,
-        'methodologyVersion' => '1.0',
+        'methodologyVersion' => '1.1',
         'sessionCookieName' => 'qrl_sid',
         'sessionTtlDays' => 30,
         // null = share links do not expire; or 1, 7, 30.
@@ -377,20 +379,22 @@ cat > payload.json <<'JSON'
   "scenarioId": "S1",
   "scenarioName": "Ransomware",
   "baselineEal": 125000,
-  "baselineSource": { "modelId": "FAIR-QK-2.0", "modelVersion": "2.0.0" },
+  "baselineSource": { "modelId": "FAIR-QK-2.0", "modelVersion": "2.5.0" },
   "inputState": {
     "scenarioId": "S1", "incidentStage": "compromise", "iocCount": 6,
     "iocConfidence": 0.8, "alertVelocity": 3.0,
     "isEdrIsolated": false, "isNetworkBlocked": false, "isIdentityRevoked": false
   },
   "riskResult": {
-    "telemetryScore": 100, "mitigationFactor": 1, "socMultiplier": 4,
-    "realTimeRisk": 100, "riskBand": "Critical",
-    "baselineEal": 125000, "realTimeEal": 500000,
-    "methodologyVersion": "1.0", "trace": { "cappedTelemetry": 100 }
+    "telemetryScore": 71.96, "mitigationFactor": 1, "socMultiplier": 3.16,
+    "realTimeRisk": 72, "riskBand": "High",
+    "baselineEal": 125000, "realTimeEal": 32465.75,
+    "baselineShortHorizonExposure": 10273.97, "shortHorizonExposure": 32465.75,
+    "shortHorizonDays": 30,
+    "methodologyVersion": "1.1", "trace": { "cappedTelemetry": 71.96 }
   },
   "timeline": [],
-  "methodologyVersion": "1.0"
+  "methodologyVersion": "1.1"
 }
 JSON
 
@@ -401,7 +405,7 @@ curl -s -b "$JAR" -c "$JAR" \
   -H "Origin: $BASE" \
   --data @payload.json "$BASE/live/api/assessments.php"
 
-# Expect: {"ok":true,"data":{"publicId":"…","realTimeRisk":100,…}}
+# Expect: {"ok":true,"data":{"publicId":"…","realTimeRisk":72,…}}
 curl -s -b "$JAR" "$BASE/live/api/assessments.php"     # the saved assessment appears
 ```
 
@@ -416,7 +420,7 @@ headers) or simply leave it; the anonymous session expires on its own.
    printable report are unchanged.
 2. **Open QuickRisk Live** — from the results page ("Open QuickRisk Live") or the header. The
    simulator must appear with the QuickRisk baseline EAL already filled in.
-3. **Move the controls** — the risk index, multiplier and Real-Time EAL update instantly, and the
+3. **Move the controls** — the risk index, multiplier and 30-day exposure overlay update instantly, and the
    "Why this result" panel shows the trace.
 4. **Apply a scenario** — the library shows six presets; applying one loads a state and timeline.
    Replay reproduces the same scores.
@@ -474,8 +478,9 @@ Keep the password out of cron: use a `~/.my.cnf` with `chmod 600`.
 
 1. Bump the version in `frontend/src/live/domain/socTypes.ts` and in the PHP defaults.
 2. Update the engine tests, the public methodology page and `requirements/QUICKRISK_LIVE.md`.
-3. Add a row to `methodology_versions` (keep the old row enabled so historical assessments stay
-   readable) — the API refuses a version it does not know.
+3. Add a row to `methodology_versions`; keep the old row present so historical assessments stay
+   readable, and disable it only for new writes when the new version replaces it — the API refuses
+   a version it does not know.
 4. Review the seeded scenario presets against the new coefficients.
 
 ---
@@ -494,7 +499,8 @@ Keep the password out of cron: use a `~/.my.cnf` with `chmod 600`.
 | Library shows fewer than six presets (for example only “Ransomware Outbreak”) | migration 004 was skipped or its rows are disabled | `SELECT slug, enabled FROM scenario_library ORDER BY sort_order` — one row means `database/004_seed_scenarios_more.sql` was never applied; re-run it, then reload |
 | 500 on a Live endpoint | PHP fatal (version < 8.1, missing extension) | check `error_log`; `php -l` each file; confirm PHP ≥ 8.1 |
 | Decision Lab save returns 503 or missing-table error | migration 005 was skipped or its tables are absent | apply `database/005_decision_lab.sql`, then reload |
-| Decision Lab rejects methodology 2.0 | migration 006 was skipped | apply `database/006_posterior_inference.sql`, then reload |
+| Decision Lab rejects methodology 2.1 | migration 006 or 008 was skipped | apply `database/006_posterior_inference.sql` and `database/008_decision_methodology_2_1.sql`, then reload |
+| Live rejects methodology 1.1 | migration 007 was skipped or the config still declares `1.0` | apply `database/007_live_methodology_1_1.sql` and set Live `methodologyVersion` to `1.1`, then reload |
 | Upload of results/save fails with 413 | request body over `maxRequestBytes` (256 KB) | shorten the timeline (`maxTimelineEvents`) |
 
 Never paste database credentials into a support ticket; the API never returns them, and the

@@ -15,7 +15,7 @@ declare(strict_types=1);
  * The payload file, when supplied, must match the request schema documented in the
  * requirements:
  *   {
- *     "schemaVersion": "2.0.0",
+ *     "schemaVersion": "2.5.0",
  *     "modelId": "FAIR-QK-2.0",
  *     "disclaimer": { "acknowledged": true, "version": "DISC-2.0" },
  *     "organisationEvidence": { "materialLossEventCount": null },
@@ -47,6 +47,9 @@ foreach ($argv as $argument) {
 
 $profile = [
     'QP1' => '50_250M',
+    // CAL-3.1: QP9 (employee count) is required and selects the reference class; a payload without
+    // it is rejected with REQUIRED_ANSWER_MISSING.
+    'QP9' => 'MEDIUM_50_249',
     'QP2' => 'HIGH',
     'QP3' => 'SIGNIFICANT',
     'QP4' => 'SIGNIFICANT',
@@ -54,6 +57,8 @@ $profile = [
     'QP6' => 'MODERATE',
     'QP7' => 'MODERATE',
     'QP8' => '100_500K',
+    'QP10' => '50_250K',
+    'QP11' => '50_250K',
 ];
 
 $scenarioAnswers = [];
@@ -117,7 +122,7 @@ if ($asJson) {
 
 $symbol = (string) $response['meta']['currencySymbol'];
 printf(
-    "Indicative FAIR QuickRisk assessment — %s · model %s · calibration %s · %s iterations per scenario\n",
+    "Indicative QuickRisk assessment — %s · model %s · calibration %s · %s iterations per scenario\n",
     (string) $response['meta']['modelId'],
     (string) $response['meta']['modelVersion'],
     (string) $response['meta']['calibrationVersion'],

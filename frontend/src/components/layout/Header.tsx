@@ -40,7 +40,7 @@ export function Header({
         <a
           href="https://quickrisk.iliadis.net/"
           className="inline-flex items-center gap-3 text-ink no-underline"
-          aria-label="FAIR QuickRisk home"
+          aria-label="QuickRisk home"
         >
           <span
             aria-hidden="true"
@@ -50,7 +50,7 @@ export function Header({
           </span>
           <span className="grid gap-0.5">
             <span className="text-[1.05rem] font-bold leading-tight">
-              FAIR <span className="text-accent-strong">QuickRisk</span>
+              Quick<span className="text-accent-strong">Risk</span>
             </span>
             <span className="text-micro font-medium tracking-[0.07em] text-muted">
               RAPID QUANTITATIVE CYBER-RISK ESTIMATION

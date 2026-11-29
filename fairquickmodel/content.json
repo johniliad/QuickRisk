@@ -27,26 +27,26 @@
   "privacyNotice": {
     "version": "PRIV-1.1",
     "title": "Your data and retention",
-    "statement": "The QuickRisk questionnaire is zero-retention: your answers and calculated results are processed transiently to produce the assessment, and the application does not store them in a database, account, browser storage, cookie or application file. The optional QuickRisk Live overlay is separate — it saves only the assessments you explicitly choose to save, in an anonymous server session with no name, email or account.",
+    "statement": "The QuickRisk questionnaire is zero-retention: your answers and calculated results are processed transiently to produce the assessment, and the application does not store them in a database, account, browser storage, cookie or application file. QuickRisk Live and Decision Lab are separate optional workspaces — each saves only the snapshot or result you explicitly choose to save, in an anonymous server session with no name, email or account.",
     "detail": [
       "The questionnaire assessment is calculated in server memory during a single HTTPS request and returned directly to your browser. It is not stored by the application, so if you close or refresh the page the assessment cannot be recovered.",
       "The questionnaire asks for no name, email address or organisation name, and creates no account, login, assessment identifier or assessment token.",
       "Questionnaire answers are never written to a database, file, PHP session, cookie, browser storage, log, queue, mailbox or third-party service.",
       "QuickRisk Live is an optional add-on. If you use it and explicitly save an assessment, the application stores that saved assessment — and the anonymous session it belongs to — in its own database so you can reopen, archive or share it. No name, email address or organisation is attached.",
-      "QuickRisk Live share links are read-only and can be revoked at any time, and saved assessments can be archived. The only cookie Live uses is the opaque session cookie, which JavaScript cannot read. Clearing cookies, changing browser or device ends access to that history.",
+      "QuickRisk Live share links are read-only and can be revoked at any time, and saved assessments can be archived. Decision Lab likewise stores only the workspace or result you explicitly save, in the same anonymous-session model; it never persists questionnaire answers. The only cookie these modules use is the opaque session cookie, which JavaScript cannot read. Clearing cookies, changing browser or device ends access to that history.",
       "Normal web infrastructure may process technical metadata such as source IP address, timestamp, HTTP status and user-agent. Assessment answers and results are never attached to those records.",
-      "The application can prohibit intentional application-level persistence, but it cannot control transient copies that may exist outside its architecture, such as browser memory, operating-system memory management, network infrastructure or security monitoring controlled by the hosting provider. The claim is therefore stated precisely as: the questionnaire does not persist assessment data, and Live stores only what you explicitly save.",
+      "The application can prohibit intentional application-level persistence, but it cannot control transient copies that may exist outside its architecture, such as browser memory, operating-system memory management, network infrastructure or security monitoring controlled by the hosting provider. The claim is therefore stated precisely as: the questionnaire does not persist assessment data, and QuickRisk Live and Decision Lab store only what you explicitly save.",
       "No third-party analytics, advertising, telemetry or session-replay service is used on the assessment."
     ]
   },
   "positioning": {
     "version": "POS-1.0",
-    "productName": "FAIR QuickRisk",
+    "productName": "QuickRisk",
     "tagline": "Rapid quantitative cyber-risk estimation",
     "headline": "Quantify your exposure to five common cyber-risk scenarios in under 20 minutes.",
-    "subheadline": "Answer about 18 quick questions to estimate your likely annual cyber-loss across five scenarios — an indication, not a full risk assessment.",
+    "subheadline": "Answer 18 required questions — plus up to 3 optional cost questions — to estimate your likely annual cyber-loss across five scenarios — an indication, not a full risk assessment. Eleven profile questions cover organisation context; each of the five scenarios asks one likelihood and one impact-duration question.",
     "attribution": {
-      "before": "FAIR QuickRisk is an independently developed tool by ",
+      "before": "QuickRisk is an independently developed tool by ",
       "name": "Dr. John ILIADIS",
       "url": "https://www.iliadis.net/#john-iliadis",
       "after": ". It is not endorsed by, affiliated with, or validated by the FAIR Institute, ENISA, Verizon, IBM, any regulator or any other organisation referenced for contextual evidence."
@@ -54,9 +54,9 @@
     "timeEstimate": "Typically 10–15 minutes (hard target: under 20 minutes)."
   },
   "methodology": {
-    "version": "METH-2.0",
+    "version": "METH-2.1",
     "title": "Methodology",
-    "summary": "FAIR QuickRisk estimates how much cyber risk could cost in a year. A Bayesian reference-class posterior, informed by documented public evidence and your answers, is propagated through simulated material-loss event counts and per-event severities. The result is a posterior-predictive annual total distribution — an evidence-informed model estimate, not a forecast or guarantee. \"Typical year\" is the median (P50) and \"bad year\" is the 90th percentile (P90).",
+    "summary": "QuickRisk estimates how much cyber risk could cost in a year. A Bayesian reference-class posterior, informed by documented public evidence and your answers, is propagated through simulated material-loss event counts and per-event severities. The result is a posterior-predictive annual total distribution — an evidence-informed model estimate, not a forecast or guarantee. \"Typical year\" is the median (P50) and \"bad year\" is the 90th percentile (P90).",
     "sections": [
       {
         "id": "why-five-scenarios",
@@ -79,7 +79,7 @@
         "id": "what-we-borrow",
         "heading": "What this application borrows from FAIR",
         "paragraphs": [
-          "FAIR QuickRisk borrows the core structural ideas: frequency separated from magnitude, ranges and distributions instead of point estimates, an explicit separation of primary and secondary loss, and a stated dependence on assumptions and calibration.",
+          "QuickRisk borrows the core structural ideas: frequency separated from magnitude, ranges and distributions instead of point estimates, an explicit separation of primary and secondary loss, and a stated dependence on assumptions and calibration.",
           "It uses the terms Threat Event Frequency, Loss Event Frequency, Loss Magnitude, Primary Loss and Secondary Loss, each of which is explained in plain language in the glossary below."
         ]
       },
@@ -90,23 +90,23 @@
           "A full FAIR analysis decomposes frequency and magnitude into many factors and sub-factors. This application uses a small fixed factor set derived from a short questionnaire.",
           "Only five scenarios are assessed. Other material cyber-risk scenarios are outside the model.",
           "Scenario dependence is represented by shared posterior parameter draws and a shared organisation attack rate. This is a transparent structural model, not an empirically estimated correlation matrix.",
-          "Each material event draws one total positive severity, split between primary and secondary loss by an uncertain allocation. The split is an elicitation assumption rather than two separately estimated severity models.",
-          "The model does not calculate statutory fines, regulatory penalties or specific legal liabilities. Where regulatory or reputational exposure influences severity, it is a generic financial-loss assumption only.",
-          "Scenario-specific control effectiveness is not assessed in detail; organisation-level answers act as broad, uncertain modifiers.",
+          "Each material event combines separately modelled loss components: downtime/operational cost, response/recovery cost, and — when the Bernoulli secondary-loss event occurs — stakeholder consequences. Secondary-loss probability and magnitude are explicit assumptions, not a fixed share of primary loss.",
+          "The model does not calculate statutory fines, regulatory penalties or specific legal liabilities. Where regulatory or reputational exposure influences magnitude, it is a generic financial-loss assumption only.",
+          "Scenario-specific control effectiveness is not assessed in detail; organisation-level answers act as broad declared modifiers. The active engine applies their central modes rather than sampling their legacy uncertainty ranges.",
           "Event counts are drawn from Poisson distributions. This captures count uncertainty but does not model clustering, contagion or event dependence within a year.",
           "Loss magnitudes are sampled from lognormal distributions (moment-matched to the range implied by your answers) rather than triangular distributions, reflecting the heavy-tailed nature of cyber-loss costs.",
-          "Organisation-profile modifiers are triangular uncertainty ranges sampled per simulated year, so the output reflects calibration uncertainty as well as input uncertainty."
+          "Organisation-profile modifiers are stored as triangular uncertainty ranges. The active posterior engine applies their central modes rather than sampling that dispersion; the legacy fallback samples the ranges, and the distinction is disclosed."
         ]
       },
       {
         "id": "answers-to-ranges",
         "heading": "How your answers become posterior evidence",
         "paragraphs": [
-          "The reference posterior supplies organisation-size attack prevalence, material-cost probability and positive-severity distributions. A likelihood answer applies an uncertain frequency multiplier to the relevant scenario share; an impact answer applies an uncertain severity multiplier. These multipliers are elicitation assumptions and are identified as such in the calibration package.",
+          "The reference posterior supplies organisation-size attack prevalence and the probability that an event carries a material cost. Loss is decomposed rather than taken from one impact answer: the scenario answer is effective full-disruption-equivalent downtime, multiplied by your daily disruption-cost anchor for the downtime component; response/recovery cost is elicited in QP10; direct stakeholder consequences are elicited in QP11. Unknown cost answers use disclosed organisation-size fallbacks. A likelihood answer applies a declared frequency multiplier to the relevant scenario share. These multipliers and fallbacks are elicitation assumptions and are identified as such in the calibration package.",
           "Control effectiveness enters through the maturity modifier and the likelihood answer is requested before discounting for controls, so the same control is not counted twice.",
-          "Organisation-profile answers act as uncertain modifiers: exposure and maturity affect frequency or materiality; disruption cost, sensitive information and recovery capability affect severity. Unknown retains the reference posterior rather than inventing a favourable or adverse extreme.",
+          "Organisation-profile answers act as declared modifiers or directly elicited components: exposure and maturity affect frequency or materiality; disruption-cost duration, sensitive information and recovery capability affect loss factors; QP10 and QP11 supply direct cost components. The active engine applies modifier central modes rather than sampling their legacy triangular ranges. An Unknown likelihood answer keeps the reference rate as its centre and widens its dispersion in a mean-preserving form; unknown cost or impact answers use disclosed fallbacks or widened ranges rather than inventing a favourable or adverse extreme.",
           "Scenario weights come from a weak Dirichlet prior because no public source supplies annual rates for all five scenarios. The result is sensitive to that assumption; the calibration report states it explicitly.",
-          "The optional material-loss event count is applied as a Poisson likelihood to the shared posterior draws. It updates correlated parameters together, and the resulting effective sample size is reported. If omitted, the reference posterior is retained."
+          "Optional incident evidence includes the count, observation window, count basis and detection/reporting maturity. It is applied as a reliability-weighted Poisson power likelihood to the shared posterior draws. It updates correlated parameters together, and the effective sample size and reliability diagnostics are reported. If omitted, the reference posterior is retained."
         ]
       },
       {
@@ -114,7 +114,7 @@
         "heading": "How the simulation works",
         "bullets": [
           "The server selects a shared joint posterior draw, then computes each scenario's material-loss event rate from attack frequency, materiality, scenario weight and your answers.",
-          "For each simulated year it draws a Poisson material-event count, then samples a positive lognormal severity for every material event. Zero-event years are represented explicitly as zero loss.",
+          "For each simulated year it draws a Poisson material-event count. Downtime and response/recovery cost are first combined into a moment-matched primary-loss distribution, from which one primary magnitude is sampled for every material event. A separate Bernoulli draw decides whether secondary loss occurs; when it does, the QP11-based consequence magnitude is sampled. Zero-event years are represented explicitly as zero loss.",
           "Scenario losses in the same year share the posterior draw, so portfolio totals are formed by summing scenario losses year by year rather than by adding independent percentiles.",
           "The resulting annual-total values are sorted and summarised as posterior-predictive percentiles. Simulation is a method for propagating assumptions; it is not a forecast of a specific year."
         ]
@@ -126,17 +126,18 @@
           "Each simulated year draws a material-loss event count and sums independently sampled positive severities for those events. The reported percentiles therefore describe simulated annual total losses, including zero-loss years.",
           "Scenarios are simulated jointly using a shared posterior parameter draw. This produces a model-dependent joint distribution; it does not estimate empirical correlation or assert independence for a particular organisation.",
           "The model is evidence-informed at the reference-class level. It is not validated for an individual organisation, and it does not include insurance recoveries, indemnities, statutory fines or all cyber scenarios.",
-          "The indicative annual exposure figure is the mean of the simulated annual totals. It is a model output conditional on public evidence, your evidence and the documented elicitation assumptions, not an audited budget requirement or guarantee.",
+          "The indicative annual exposure figure is the exact weighted-particle expectation of the modelled annual total; the raw simulated mean is disclosed separately as a numerical check. It is a model output conditional on public evidence, your evidence and the documented elicitation assumptions, not an audited budget requirement or guarantee.",
           "Loss magnitudes follow lognormal distributions whose parameters are moment-matched to the triangular ranges implied by your answers. This gives heavier right tails than triangular sampling, so high-end percentiles and threshold probabilities reflect a realistic tail rather than a hard ceiling.",
-          "Organisation-profile modifiers (security maturity, internet-facing exposure, critical-service dependency, recovery capability, sensitive-information exposure and third-party dependency) are sampled per year from triangular uncertainty ranges. The width of each range reflects confidence in that calibration value."
+          "Organisation-profile modifiers (security maturity, internet-facing exposure, critical-service dependency, recovery capability, sensitive-information exposure and third-party dependency) are versioned uncertain assumptions. The active posterior engine applies their central modes rather than sampling the legacy triangular ranges; that simplification is disclosed in the model documentation."
         ]
       },
       {
         "id": "sensitivity",
         "heading": "Which inputs matter most",
         "paragraphs": [
-          "Sensitivity and treatment results are reported with their assumptions. Treatment effects are propagated across simulation iterations and remain curated assumptions, not measured causal effects.",
-          "A one-at-a-time comparison is not a variance-based attribution, not a causal analysis and not a guarantee that changing a control will produce the modelled change. The calibration report and tests disclose the assumptions behind questionnaire multipliers and scenario weights."
+          "Sensitivity and treatment results are reported with their assumptions. Sensitivity uses exact weighted-particle integration; invariant frequency and magnitude components are reused only within the request when the changed input mathematically cannot affect them. Treatment effects are propagated across simulation iterations and remain curated assumptions, not measured causal effects.",
+          "A one-at-a-time comparison is not a variance-based attribution, not a causal analysis and not a guarantee that changing a control will produce the modelled change. The calibration report, machine-checkable evidence atlas and tests disclose the assumptions behind questionnaire multipliers and scenario weights.",
+          "Cost-input review warnings are heuristic consistency prompts for unusual QP8/QP10/QP11 combinations. They never reject an answer or change the calculation; they ask you to check for omission or double-counting."
         ]
       },
       {
@@ -145,14 +146,14 @@
         "paragraphs": [
           "P10 is the value that 10% of simulated trials fell below — the low end of the modelled range. P50 is the median simulated value. P90 is the value that 90% of simulated trials fell below — the high end of the modelled range.",
           "These are posterior-predictive percentiles of simulated annual total loss under the documented model. They are not a confidence interval and not a forecast for a particular organisation.",
-          "A wide P10–P90 range is a statement about uncertainty in the inputs and assumptions. It does not by itself include all uncertainty about whether the model structure, scenario weights or calibration are correct."
+          "A wide P10–P90 range reflects both modelled event variability and uncertainty in the inputs and assumptions. It does not by itself include all uncertainty about whether the model structure, scenario weights or calibration are correct."
         ]
       },
       {
         "id": "expected-annual-loss",
         "heading": "What expected annual loss means",
         "paragraphs": [
-          "Expected annual loss is the arithmetic mean of simulated annual total losses for a scenario. It is a long-run model mean, not the most likely outcome and not a forecast.",
+          "Expected annual loss is the exact weighted-particle expectation of annual total loss for a scenario. It is a long-run model mean, not the most likely outcome and not a forecast; the simulated mean is shown as a numerical check.",
           "The portfolio mean is the sum of scenario means, and portfolio percentiles are computed from the year-by-year joint portfolio totals. The joint result depends on the documented shared-posterior dependence model."
         ]
       },
@@ -162,7 +163,7 @@
         "paragraphs": [
           "Risk decisions are usually made under uncertainty, and a range communicates the decision-relevant question better than a single number: how bad could this reasonably get, and how likely is that?",
           "The simulation propagates posterior parameter uncertainty and annual event uncertainty. It does not resolve all uncertainty about the model itself: scenario weights, questionnaire multipliers, transportability and source relevance remain assumptions that external validation must test.",
-          "The input confidence indicator describes answer completeness and the width of the resulting distribution. It is a heuristic indicator, not statistical confidence, and it is not a probability that the result is correct. While the calibration remains provisional the highest available level is capped at Medium."
+          "The input confidence indicator describes answer completeness and calibration status; predictive distribution width is disclosed alongside it but does not reduce the score. It is a heuristic indicator, not statistical confidence, and it is not a probability that the result is correct. While the calibration remains provisional the highest available level is capped at Medium."
         ]
       },
       {
@@ -197,7 +198,7 @@
           "Insurance pricing or underwriting",
           "Automated threat-intelligence ingestion or evidence upload",
           "Control testing, audits, penetration testing or certification",
-          "Cross-scenario correlation and joint portfolio percentiles",
+          "Empirically estimated cross-scenario correlation or causal dependence modelling",
           "Multi-tenant enterprise functionality"
         ]
       }
@@ -220,7 +221,7 @@
       },
       {
         "term": "Loss Magnitude (LM)",
-        "plain": "The financial cost of one loss event if it happens, combining direct response and recovery costs with indirect consequences."
+        "plain": "The financial cost of one loss event if it happens, combining operational downtime, direct response and recovery costs, and possible consequential costs."
       },
       {
         "term": "Posterior-predictive annual loss",
@@ -236,7 +237,7 @@
       },
       {
         "term": "Expected annual loss",
-        "plain": "The mean of simulated annual total losses under the model and its assumptions. It is not a forecast for a specific year or an audited budget requirement."
+        "plain": "The exact weighted-particle expectation of annual total loss under the model and its assumptions; the simulated mean is a numerical check. It is not a forecast for a specific year or an audited budget requirement."
       },
       {
         "term": "P10 / P50 / P90",
@@ -252,7 +253,7 @@
       },
       {
         "term": "Input confidence",
-        "plain": "A heuristic indicator of answer completeness, answer availability and how wide the resulting distribution is. It is not statistical confidence, not a confidence interval, and not a probability that the result is correct. While the calibration remains provisional the highest available level is capped at Medium."
+        "plain": "A heuristic indicator of answer completeness, answer availability and calibration status. Predictive distribution width is disclosed separately and does not reduce the score. It is not statistical confidence, not a confidence interval, and not a probability that the result is correct. While the calibration remains provisional the highest available level is capped at Medium."
       },
       {
         "term": "Sensitivity",
@@ -279,16 +280,22 @@
   },
   "confidenceNotice": {
     "title": "Input confidence is not statistical confidence",
-    "statement": "Input confidence is a heuristic indicator of how complete your answers were and how wide the resulting distribution is. It is not statistical confidence, not a confidence interval, and not a probability that the result is correct.",
+    "statement": "Input confidence is a heuristic indicator of how complete your answers were and of calibration status. Predictive distribution width is disclosed alongside it, but width does not reduce the score. It is not statistical confidence, not a confidence interval, and not a probability that the result is correct.",
     "bullets": [
-      "It falls when answers are Unknown, when the daily disruption-cost anchor is not provided, or when the resulting distribution is very wide.",
+      "It falls when answers are Unknown or when the daily disruption-cost anchor is not provided.",
+      "A wide simulated distribution is disclosed separately because it describes predictive spread, not poor answer quality; it does not reduce the score.",
       "While the release remains provisional the highest available level is capped at Medium. The active reference posterior is calibrated against documented evidence, but it has not been validated prospectively for individual organisations.",
-      "A higher input confidence does not mean the estimate is accurate; it means fewer inputs were missing and the modelled range is narrower."
+      "A higher input confidence does not mean the estimate is accurate; it means fewer inputs were missing under the current provisional calibration."
     ]
   },
   "annualisationNotice": {
     "title": "Posterior-predictive annual totals, not a forecast",
     "statement": "Percentiles describe simulated annual total losses under the model, including zero-loss years. They are posterior-predictive intervals conditional on public reference evidence, your answers and documented assumptions. They are not a guarantee, a forecast for a particular year or organisation-specific validation."
+  },
+  "portfolioAttribution": {
+    "policy": "mutually-exclusive-accounting-scenarios",
+    "title": "One incident, one scenario",
+    "statement": "The five scenarios are accounting definitions, not independent exposures. Every incident is attributed to exactly one scenario, chosen by how it was realised in the organisation, and the joint portfolio total is the year-by-year sum of those exclusive scenario totals. An incident that matches several descriptions must not be counted more than once, and a cost already recorded under one scenario must not be recorded again under another."
   },
   "outOfScope": [
     "User-created or custom scenarios",
@@ -297,11 +304,11 @@
     "Insurance pricing or underwriting",
     "Automated threat-intelligence ingestion",
     "External APIs as a prerequisite for calculation",
-    "Correlation modelling between scenarios",
+    "Empirically estimated cross-scenario correlation or causal dependence modelling",
     "Automated control testing and evidence uploads",
     "Formal compliance certification or assurance statements",
     "Enterprise multi-tenant SaaS functionality",
-    "Accounts, logins, saved assessments, history and save/resume"
+    "Named accounts, logins, organisation profiles or questionnaire save/resume"
   ],
   "evidenceSources": [
     {
@@ -336,12 +343,12 @@
     }
   ],
   "reportLabels": {
-    "title": "Indicative FAIR QuickRisk Assessment",
+    "title": "Indicative QuickRisk Assessment",
     "subtitle": "Rapid quantitative cyber-risk estimation",
-    "generatedNote": "This report was generated in your browser from the current in-memory assessment. FAIR QuickRisk does not retain the questionnaire assessment, and this report was not uploaded or stored by the application.",
+    "generatedNote": "This report was generated in your browser from the current in-memory assessment. QuickRisk does not retain the questionnaire assessment, and this report was not uploaded or stored by the application.",
     "prohibitedTitleNote": "This report is not a FAIR certification report and must not be presented as one.",
     "annualisationNote": "Reported percentiles describe simulated annual total losses under the posterior-predictive model. They are not forecasts, guarantees, confidence intervals or organisation-specific validation.",
-    "confidenceNote": "Estimate precision (Good / Moderate / Rough) is a heuristic indicator of answer completeness and distribution width. It is not statistical confidence.",
+    "confidenceNote": "Estimate precision (Good / Moderate / Rough) is a heuristic indicator of answer completeness and calibration status. Predictive distribution width is disclosed separately and does not reduce the score. It is not statistical confidence.",
     "sections": {
       "cover": "Cover",
       "executiveSummary": "Executive summary",

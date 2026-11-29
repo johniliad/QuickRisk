@@ -13,8 +13,8 @@ return [
 
         assertSame('ok', $response['status'], 'The response should report success');
         assertSame('FAIR-QK-2.0', $response['meta']['modelId'], 'The model identifier must be reported');
-        assertSame('2.0.0', $response['meta']['modelVersion'], 'The model version must be reported');
-        assertSame('CAL-2.0', $response['meta']['calibrationVersion'], 'The calibration version must be reported');
+        assertSame('2.5.0', $response['meta']['modelVersion'], 'The model version must be reported');
+        assertSame('CAL-3.4', $response['meta']['calibrationVersion'], 'The calibration version must be reported');
         assertSame(5000, $response['meta']['iterations'], 'The simulation count must be reported');
         assertSame('EUR', $response['meta']['currency'], 'The currency must be reported');
         assertSame('zero-retention', $response['meta']['retentionMode'], 'The retention mode must be reported');
@@ -175,9 +175,14 @@ return [
         }
 
         $different = qk_test_calculate($payload, 987655);
+        assertSame(
+            $first['scenarios'][0]['statistics']['expectedAnnualLoss'],
+            $different['scenarios'][0]['statistics']['expectedAnnualLoss'],
+            'The exact headline mean must be independent of the Monte Carlo seed'
+        );
         assertTrue(
-            $first['scenarios'][0]['statistics']['expectedAnnualLoss'] !== $different['scenarios'][0]['statistics']['expectedAnnualLoss'],
-            'A different seed must produce a different sample'
+            $first['scenarios'][0]['statistics']['simulatedAnnualLossMean'] !== $different['scenarios'][0]['statistics']['simulatedAnnualLossMean'],
+            'A different seed must produce a different raw Monte Carlo sample mean'
         );
     },
 
@@ -240,4 +245,27 @@ return [
             }
         }
     },
+
+    'engine: each distribution-valued modifier enters the relative chain once' => function (): void {
+        // fair_engine.php merges the loss-magnitude modifiers into $anchorModifiers and the
+        // relative chain used to merge them a second time, so every QP2/QP6 modifier was sampled
+        // twice and its effect squared. S1 carries two such modifiers.
+        $model = qk_test_model();
+        $profile = qk_test_profile();
+        $inputs = new ReflectionMethod(FairEngine::class, 'buildScenarioInputs');
+        $built = $inputs->invoke(null, $model, 'S1', $profile, 'POSSIBLE', 'SIGNIFICANT');
+        $chain = (array) ($built['ranges']['modifierRelative']['primaryLoss'] ?? []);
+
+        assertCount(2, $chain, 'The primary loss chain must contain each QP2/QP6 modifier once');
+        assertCount(
+            0,
+            (array) ($built['ranges']['modifierRelative']['secondaryMagnitude'] ?? []),
+            'The secondary magnitude must not reuse the primary loss modifiers'
+        );
+        assertTrue(
+            isset($built['ranges']['susceptibilityClamp']),
+            'The susceptibility clamp must travel with the sampled inputs'
+        );
+    },
+
 ];

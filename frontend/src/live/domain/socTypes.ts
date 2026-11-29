@@ -1,15 +1,15 @@
 /**
  * QuickRisk Live — SOC domain model.
  *
- * These constants are the application-defined parameters of the QuickRisk Live
- * methodology (version 1.0). They are deliberately NOT attributed to FAIR, NIST, CVSS,
+ * These constants are the application-defined parameters of the current QuickRisk Live
+ * methodology. They are deliberately NOT attributed to FAIR, NIST, CVSS,
  * MITRE ATT&CK or any other standard.
  *
  * Changing any value here is a methodology change: bump LIVE_METHODOLOGY_VERSION, update
  * the tests, the public methodology documentation and the seeded scenario presets.
  */
 
-export const LIVE_METHODOLOGY_VERSION = '1.0';
+export const LIVE_METHODOLOGY_VERSION = '1.1';
 export const LIVE_PRODUCT_NAME = 'QuickRisk Live';
 
 /** Incident stages acknowledged by the model, in ascending severity order. */
@@ -35,6 +35,14 @@ export const STAGE_LABELS: Readonly<Record<IncidentStage, string>> = {
 export const IOC_WEIGHT = 12;
 /** Weight applied to each unit of alert velocity above 1.0. */
 export const VELOCITY_WEIGHT = 10;
+
+/**
+ * Soft telemetry scale. The score approaches 100 asymptotically instead of clipping at 100,
+ * so additional IOCs or alert velocity remain discriminating at high incident stages.
+ */
+export const TELEMETRY_SCALE = 120;
+/** Short horizon, in days, used when converting annual EAL into the incident overlay. */
+export const SHORT_HORIZON_DAYS = 30;
 
 /** Modelled exposure reduction of each simulated response control. */
 export const MITIGATION_EFFECT = {
@@ -84,6 +92,11 @@ export interface RealTimeRiskResult {
   readonly riskBand: RiskBand;
   readonly baselineEal: number;
   readonly realTimeEal: number;
+  /** Annual baseline prorated to the declared short horizon before the multiplier. */
+  readonly baselineShortHorizonExposure: number;
+  /** Multiplied short-horizon exposure; numerically identical to legacy realTimeEal. */
+  readonly shortHorizonExposure: number;
+  readonly shortHorizonDays: number;
   readonly methodologyVersion: string;
   readonly trace: CalculationTrace;
 }
@@ -101,6 +114,9 @@ export interface StoredRiskResult {
   readonly riskBand: RiskBand;
   readonly baselineEal: number;
   readonly realTimeEal: number;
+  readonly baselineShortHorizonExposure?: number;
+  readonly shortHorizonExposure?: number;
+  readonly shortHorizonDays?: number;
   readonly methodologyVersion: string;
   readonly trace?: unknown;
 }
@@ -125,6 +141,9 @@ export interface CalculationTrace {
   readonly realTimeRisk: number;
   readonly riskBand: RiskBand;
   readonly baselineEal: number;
+  readonly baselineShortHorizonExposure: number;
+  readonly shortHorizonExposure: number;
+  readonly shortHorizonDays: number;
   readonly realTimeEal: number;
 }
 

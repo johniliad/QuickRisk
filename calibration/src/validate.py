@@ -87,19 +87,25 @@ def log_score(samples: list[float], observations: list[float], bandwidth: float 
 
 
 def crps(samples: list[float], observations: list[float]) -> list[float]:
+    """Continuous ranked probability score against the empirical sample.
+
+    Uses the sorted closed form rather than a quadratic pair sum:
+
+        CRPS = mean_i |x_(i) - y| - sum_i (2i - n - 1) * x_(i) / n^2      (one-based i)
+
+    which is O(n log n) per observation instead of O(n^2).
+    """
     ordered = sorted(float(value) for value in samples)
     if not ordered or not observations:
         raise ValueError("CRPS inputs must be non-empty")
+    count = len(ordered)
+    weights = [(2 * (index + 1) - count - 1) * value for index, value in enumerate(ordered)]
+    spread = sum(weights) / (count * count)
     values = []
     for observation in observations:
         target = float(observation)
-        first = _mean([abs(float(value) - target) for value in ordered])
-        second = 0.0
-        for left in range(len(ordered)):
-            for right in range(len(ordered)):
-                second += abs(ordered[left] - ordered[right])
-        second /= 2.0 * len(ordered) ** 2
-        values.append(first - second)
+        first = _mean([abs(value - target) for value in ordered])
+        values.append(first - spread)
     return values
 
 
@@ -128,6 +134,17 @@ def prior_predictive_check(model: dict, rng) -> dict:
 
 
 def posterior_predictive_check(model: dict, observations: dict | None, rng) -> dict:
+    """Check the fitted severity distribution against its own source quantiles.
+
+    Two measurement defects are corrected here (audit D-9, D-10):
+
+    * predicted and observed values are compared in EUR. ``severity.mu`` already includes the
+      source-currency conversion, so the source quantiles must be converted as well. Otherwise the
+      reported error is the exchange rate — measured 0.15456 for the micro class, which is exactly
+      ``ln(1 / 0.85679)`` — and a correct fit cannot be distinguished from a wrong one.
+    * supplied observations are scored. The previous implementation accepted ``observations`` and
+      returned identical scores with or without them, so the argument was decorative.
+    """
     normal = NormalDist()
     classes = {}
     all_passed = True
@@ -138,12 +155,13 @@ def posterior_predictive_check(model: dict, observations: dict | None, rng) -> d
         # scored as if it were part of the source fit.
         mu = float(severity["mu"])
         sigma = float(severity["sigma"])
+        fx_to_eur = float(severity.get("fxToEur", 1.0))
         fitted_quantiles = severity.get("fittedQuantiles", [])
         errors = []
         calibration_errors = []
         for probability, log_value in fitted_quantiles:
             predicted_value = math.exp(mu + normal.inv_cdf(float(probability)) * sigma)
-            observed_value = math.exp(float(log_value))
+            observed_value = math.exp(float(log_value)) * fx_to_eur
             errors.append(abs(math.log(predicted_value / observed_value)))
             predicted_probability = normal.cdf((math.log(observed_value) - mu) / sigma)
             calibration_errors.append(abs(predicted_probability - float(probability)))
@@ -168,10 +186,50 @@ def posterior_predictive_check(model: dict, observations: dict | None, rng) -> d
             "source": severity.get("classification", ""),
             "passed": passed,
         }
+
+    supplied = []
+    if isinstance(observations, dict):
+        for value in observations.get("severity", []) or []:
+            try:
+                candidate = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(candidate) and candidate > 0.0:
+                supplied.append(candidate)
+
+    observation_block = {
+        "status": "not-assessed",
+        "count": 0,
+        "currency": "EUR",
+        "note": "No positive severity observation was supplied, so the fit is not scored against organisation data.",
+    }
+    if supplied:
+        pooled_name = "unknown" if "unknown" in model["classes"] else next(iter(model["classes"]))
+        pooled = model["classes"][pooled_name]["severity"]
+        mu = float(pooled["mu"])
+        sigma = float(pooled["sigma"])
+        samples = [
+            math.exp(mu + sigma * normal.inv_cdf(min(1.0 - 1.0e-9, max(1.0e-9, rng.random()))))
+            for _ in range(2000)
+        ]
+        coverage = interval_coverage(samples, supplied, [0.8, 0.95])
+        observation_block = {
+            "status": "scored",
+            "count": len(supplied),
+            "currency": "EUR",
+            "referenceClass": pooled_name,
+            "crpsMean": _mean(crps(samples, supplied)),
+            "coverage": coverage,
+            "note": "Scored against the pooled reference severity with 2000 draws; national aggregate evidence cannot validate an individual organisation.",
+        }
+
     return {
         "status": "passed" if all_passed else "failed",
+        "statusBasis": "in-sample-severity-fit",
+        "comparisonCurrency": "EUR",
         "classes": classes,
         "observationsSupplied": observations is not None,
+        "observations": observation_block,
     }
 
 

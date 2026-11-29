@@ -9,9 +9,12 @@ declare(strict_types=1);
  * changes and by how much, and this adapter turns that statement into a factor on the two
  * drivers the model actually samples:
  *
- *   frequency effect  -> multiplier on the susceptibility input
- *                        (the probability that a threat event becomes a loss event)
- *   magnitude effect  -> multiplier on the loss-magnitude anchor
+ *   frequency effect  -> multiplier on the material loss-event frequency
+ *   magnitude effect  -> multiplier on the primary operational loss magnitude
+ *
+ * Secondary-event probability and secondary magnitude are separate FAIR components. The curated
+ * frequency/magnitude vocabulary does not evidence an effect on either, so they are left unchanged
+ * rather than being moved implicitly.
  *
  * Because the model's annual loss for one simulated year is linear in both drivers, a
  * treatment scales that year's loss by exactly alpha x beta. The Decision Lab therefore
@@ -26,11 +29,40 @@ require_once dirname(__DIR__) . '/percentile.php';
 require_once dirname(__DIR__) . '/inference_repository.php';
 
 /**
+ * Canonical component levers supported by Decision Lab.
+ *
+ * `magnitude` remains a wire-compatible alias for `primaryMagnitude`; it is never applied as a
+ * second, independent mapping.
+ *
+ * @return array<int,string>
+ */
+function qk_decision_component_levers(): array
+{
+    return ['frequency', 'primaryMagnitude', 'secondaryProbability', 'secondaryMagnitude'];
+}
+
+/**
+ * Reads one canonical effect estimate, translating the legacy curated `magnitude` vocabulary once.
+ *
+ * @param array<string,mixed> $treatment
+ * @return array<string,mixed>|null
+ */
+function qk_decision_effect_estimate(array $treatment, string $lever): ?array
+{
+    $effects = (array) ($treatment['causalEffects'] ?? []);
+    if ($lever === 'primaryMagnitude' && !isset($effects['primaryMagnitude']) && isset($effects['magnitude'])) {
+        return is_array($effects['magnitude']) ? $effects['magnitude'] : null;
+    }
+
+    return isset($effects[$lever]) && is_array($effects[$lever]) ? $effects[$lever] : null;
+}
+
+/**
  * Realises each treatment's uncertain effect from its three-point estimate.
  *
- * One draw per treatment per analysis, seeded from the analysis seed and the treatment
- * identity, so the same seed always produces the same effect while a different seed explores
- * the stated range. The draw is reported to the analyst and stored with the result.
+ * One deterministic series per treatment/lever per analysis, seeded from the analysis seed and
+ * the treatment identity, so the same seed always produces the same series while a different seed
+ * explores the stated range. The mean and series are reported to the analyst and stored with the result.
  *
  * @param array<int,array<string,mixed>> $treatments
  * @return array<string,mixed>
@@ -54,14 +86,15 @@ function qk_decision_realise_effects(
         }
         $seen[$id] = true;
         $version = (string) ($treatment['version'] ?? '1.0');
-        $treatmentSeed = (int) (abs(crc32($seed . '|' . $id . '|' . $version)) % 2147483647);
-        $rng = new QkDistributions($treatmentSeed === 0 ? 1 : $treatmentSeed);
-        $entry = ['frequency' => null, 'magnitude' => null];
-        $draw = ['treatmentId' => $id, 'seed' => $treatmentSeed, 'frequency' => null, 'magnitude' => null];
-        $series[$id] = ['frequency' => null, 'magnitude' => null];
+        // One stream per (treatment, lever). A single stream shared by every treatment and lever meant
+        // that adding or reordering a treatment rewrote every later realised effect (M-9).
+        $treatmentSeed = qk_decision_stream_seed($seed, $id, $version);
+        $entry = array_fill_keys(qk_decision_component_levers(), null);
+        $draw = array_merge(['treatmentId' => $id, 'seed' => $treatmentSeed], array_fill_keys(qk_decision_component_levers(), null));
+        $series[$id] = array_fill_keys(qk_decision_component_levers(), null);
 
-        foreach (['frequency', 'magnitude'] as $lever) {
-            $estimate = $treatment['causalEffects'][$lever] ?? null;
+        foreach (qk_decision_component_levers() as $lever) {
+            $estimate = qk_decision_effect_estimate($treatment, $lever);
             if (!is_array($estimate)) {
                 continue;
             }
@@ -71,11 +104,21 @@ function qk_decision_realise_effects(
                 (float) ($estimate['max'] ?? 0.0)
             );
             $values = [];
+            $leverSeed = qk_decision_stream_seed($seed, $id, $version, $lever);
+            $rng = new QkDistributions($leverSeed);
+            // Only the original curated frequency/magnitude evidence has treatment-effect draws in the
+            // inference package. The primary-magnitude lever uses the curated magnitude posterior;
+            // the newer secondary component levers use their declared three-point assumption until
+            // component-specific evidence exists.
+            $posteriorKey = $lever === 'primaryMagnitude' ? 'magnitude' : $lever;
+            $posteriorIntegrated = false;
             for ($index = 0; $index < $iterations; $index++) {
                 $posterior = $inference?->treatmentEffect($id, $version, $index);
-                $value = is_array($posterior) && is_array($posterior[$lever] ?? null)
-                    ? (float) $posterior[$lever]['value']
-                    : $rng->sampleTriangular($min, $mode, $max);
+                $usesPosterior = is_array($posterior) && is_array($posterior[$posteriorKey] ?? null);
+                $posteriorIntegrated = $posteriorIntegrated || $usesPosterior;
+                $value = $usesPosterior
+                    ? (float) $posterior[$posteriorKey]['value']
+                    : $rng->samplePert($min, $mode, $max);
                 $values[] = QkDistributions::clamp($value, 0.0, 0.99);
             }
             $mean = array_sum($values) / count($values);
@@ -87,11 +130,17 @@ function qk_decision_realise_effects(
                 'max' => $max,
                 'realised' => $mean,
                 'mean' => $mean,
-                'status' => is_array($inference?->treatmentEffect($id, $version, 0))
+                'status' => $posteriorIntegrated
                     ? 'assumption-only-posterior-integrated'
                     : 'assumption-only',
             ];
         }
+
+        // Wire compatibility: `magnitude` remains visible to existing clients, but it is exactly the
+        // primary-operational-magnitude lever and is never applied a second time server-side.
+        $entry['magnitude'] = $entry['primaryMagnitude'];
+        $series[$id]['magnitude'] = $series[$id]['primaryMagnitude'];
+        $draw['magnitude'] = $draw['primaryMagnitude'];
 
         $effects[$id] = $entry;
         $draws[] = $draw;
@@ -104,6 +153,22 @@ function qk_decision_realise_effects(
         'effectUncertaintyIntegrated' => true,
         'iterations' => $iterations,
     ];
+}
+
+/**
+ * Deterministic MT19937 seed for one decision stream.
+ *
+ * Derived from `SHA-256(seed | treatment | version | lever)` so every treatment and lever owns its own
+ * stream: adding or reordering a treatment cannot shift another treatment's realised effect, which a
+ * single shared CRC32-seeded generator allowed (M-9).
+ */
+function qk_decision_stream_seed(int $seed, string $id, string $version, string $lever = ''): int
+{
+    $digest = hash('sha256', $seed . '|' . $id . '|' . $version . '|' . $lever, true);
+    $parts = unpack('N', substr($digest, 0, 4));
+    $value = (int) ($parts[1] ?? 0) % 2147483646;
+
+    return $value + 1;
 }
 
 /** Removes server-only effect series before a response or saved record is encoded. */
@@ -208,10 +273,11 @@ function qk_decision_scale_input(array $input, float $multiplier, array $clamp):
 /**
  * Computes the driver factors a set of treatments produces for every scenario.
  *
- * Overlap handling (requirement 23/24): within one mechanism group only the first treatment
- * (ordered by id, so the result is deterministic) delivers its full standalone effect; later
- * treatments in the same group deliver `sameGroupIndependentCoverage` of it. Agents in
- * different groups are treated as independent. No percentages are ever added together.
+ * Overlap handling (requirement 23/24): treatments are grouped by mechanism group and lever. Within
+ * one group the largest realised effect in each simulated year delivers its full standalone effect
+ * and every further treatment delivers `sameGroupIndependentCoverage` of its own effect. Grouping by
+ * realised value rather than by identifier keeps the result invariant to renaming (audit P2-1).
+ * Agents in different groups are treated as independent. No percentages are ever added together.
  *
  * @param array<string,mixed> $vectors output of FairEngine::lossVectors()
  * @param array<int,array<string,mixed>> $treatments selected treatments (resolved definitions)
@@ -236,12 +302,19 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
         $code = (string) $scenario['code'];
         $frequencyMultiplier = 1.0;
         $magnitudeMultiplier = 1.0;
-        $groupSeen = [];
         $applied = [];
         $iterations = count((array) $scenario['losses']);
         $frequencySeries = array_fill(0, $iterations, 1.0);
         $magnitudeSeries = array_fill(0, $iterations, 1.0);
+        $secondaryProbabilitySeries = array_fill(0, $iterations, 1.0);
+        $secondaryMagnitudeSeries = array_fill(0, $iterations, 1.0);
 
+        // Group the applicable treatments by mechanism and lever before combining them. Within a
+        // mechanism group the largest effect in each simulated year takes full credit and each
+        // further, overlapping treatment adds only its documented independent coverage. Choosing
+        // "the largest" by value rather than by identifier makes the result invariant to renaming;
+        // the previous loop gave full credit to whichever id sorted first (audit P2-1).
+        $byGroup = array_fill_keys(qk_decision_component_levers(), []);
         foreach ($ordered as $treatment) {
             $applicable = (array) ($treatment['applicableScenarios'] ?? []);
             if (!in_array($code, $applicable, true) && !in_array('all', $applicable, true)) {
@@ -249,38 +322,94 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
             }
             $id = (string) $treatment['id'];
             $group = (string) ($treatment['mechanismGroup'] ?? 'governance');
-            $coverage = $groupSeen[$group] ?? 0;
-            $groupCoverage = $coverage === 0
-                ? 1.0
-                : (float) (($treatment['interactionDefaults']['sameGroupIndependentCoverage'] ?? $defaultCoverage));
-            $groupSeen[$group] = $coverage + 1;
-
-            $effect = $effects['effects'][$id] ?? ['frequency' => null, 'magnitude' => null];
-            foreach (['frequency', 'magnitude'] as $lever) {
-                if ($effect[$lever] === null) {
+            $coverage = max(0.0, min(1.0, (float) (
+                $treatment['interactionDefaults']['sameGroupIndependentCoverage'] ?? $defaultCoverage
+            )));
+            $effect = array_merge(array_fill_keys(qk_decision_component_levers(), null), (array) ($effects['effects'][$id] ?? []));
+            if (($effect['primaryMagnitude'] ?? null) === null && ($effect['magnitude'] ?? null) !== null) {
+                // One explicit compatibility translation, mirroring the validator: legacy magnitude is
+                // primary operational magnitude and is never also applied to secondary loss.
+                $effect['primaryMagnitude'] = $effect['magnitude'];
+            }
+            foreach (qk_decision_component_levers() as $lever) {
+                if (($effect[$lever] ?? null) === null) {
                     continue;
                 }
                 $leverSeries = $effects['series'][$id][$lever] ?? null;
+                $byGroup[$lever][$group][] = [
+                    'series' => is_array($leverSeries) ? array_values($leverSeries) : null,
+                    'effect' => (float) $effect[$lever],
+                    'coverage' => $coverage,
+                ];
+            }
+            $applied[] = ['id' => $id, 'group' => $group, 'coverage' => $coverage];
+        }
+
+        foreach (qk_decision_component_levers() as $lever) {
+            foreach ($byGroup[$lever] as $entries) {
+                // Overlap applies to treatments that actually deliver an effect. A member whose
+                // realised effect is zero cannot overlap with anything, so it is excluded from both
+                // the residual product and the group coverage. Folding it in changed the residual
+                // factor from 0.522 to 0.600 — adding a no-op treatment made the portfolio look
+                // worse (audit D-4).
+                $active = [];
+                foreach ($entries as $entry) {
+                    if ((float) $entry['effect'] > 0.0) {
+                        $active[] = $entry;
+                    }
+                }
+                if ($active === []) {
+                    continue;
+                }
+                // The group's overlap assumption is the smallest declared coverage among the
+                // participating treatments, so the combined result does not depend on which member
+                // happened to be inspected first.
+                $groupCoverage = 1.0;
+                foreach ($active as $entry) {
+                    $groupCoverage = min($groupCoverage, $entry['coverage']);
+                }
                 for ($index = 0; $index < $iterations; $index++) {
-                    $value = is_array($leverSeries)
-                        ? (float) ($leverSeries[$index] ?? $effect[$lever])
-                        : (float) $effect[$lever];
-                    $factor = max(0.0, 1.0 - $groupCoverage * $value);
+                    $values = [];
+                    foreach ($active as $entry) {
+                        $values[] = $entry['series'] === null
+                            ? $entry['effect']
+                            : (float) ($entry['series'][$index] ?? $entry['effect']);
+                    }
+                    rsort($values, SORT_NUMERIC);
+                    $remaining = 1.0;
+                    foreach ($values as $position => $value) {
+                        $coverage = $position === 0 ? 1.0 : $groupCoverage;
+                        $remaining *= max(0.0, 1.0 - $coverage * $value);
+                    }
                     if ($lever === 'frequency') {
-                        $frequencySeries[$index] *= $factor;
+                        $frequencySeries[$index] *= $remaining;
+                    } elseif ($lever === 'primaryMagnitude') {
+                        $magnitudeSeries[$index] *= $remaining;
+                    } elseif ($lever === 'secondaryProbability') {
+                        $secondaryProbabilitySeries[$index] *= $remaining;
                     } else {
-                        $magnitudeSeries[$index] *= $factor;
+                        $secondaryMagnitudeSeries[$index] *= $remaining;
                     }
                 }
             }
-            $applied[] = ['id' => $id, 'group' => $group, 'coverage' => $groupCoverage];
         }
 
         $frequencyMultiplier = $iterations > 0 ? array_sum($frequencySeries) / $iterations : 1.0;
         $magnitudeMultiplier = $iterations > 0 ? array_sum($magnitudeSeries) / $iterations : 1.0;
+        $secondaryProbabilityMultiplier = $iterations > 0 ? array_sum($secondaryProbabilitySeries) / $iterations : 1.0;
+        $secondaryMagnitudeMultiplier = $iterations > 0 ? array_sum($secondaryMagnitudeSeries) / $iterations : 1.0;
 
         if (isset($scenario['events'], $scenario['materialRates'], $scenario['frequencyUniforms'])) {
+            // The magnitude multiplier is applied to each declared loss component and then clamped to
+            // the same bounds the sampler used, so a treated draw cannot leave the range that the
+            // untreaded draw was confined to (audit P1-15). A component that reaches a bound is
+            // reported through `clampBound` rather than silently truncated.
+            $magnitudeClamp = (array) ($scenario['clamps']['lossMagnitude'] ?? []);
+            $clampMin = (float) ($magnitudeClamp['min'] ?? 1000.0);
+            $clampMax = (float) ($magnitudeClamp['max'] ?? 500000000.0);
             $lossSeries = [];
+            $clampBound = false;
+            $latentUnavailable = false;
             for ($index = 0; $index < $iterations; $index++) {
                 $rate = max(0.0, (float) $scenario['materialRates'][$index] * $frequencySeries[$index]);
                 $count = QkDistributions::poissonQuantile(
@@ -288,12 +417,88 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
                     $rate
                 );
                 $events = (array) ($scenario['events'][$index] ?? []);
+                // A treatment may not invent events that the recorded realisation did not contain.
                 $count = min($count, count($events));
                 $treatedLoss = 0.0;
                 for ($eventIndex = 0; $eventIndex < $count; $eventIndex++) {
-                    $treatedLoss += (float) $events[$eventIndex]['loss'] * $magnitudeSeries[$index];
+                    $event = (array) $events[$eventIndex];
+                    $primary = (float) ($event['primary'] ?? $event['loss'] ?? 0.0);
+                    $secondary = (float) ($event['secondary'] ?? 0.0);
+                    // Apply the treatment to the latent (pre-clamp) component when the simulation
+                    // recorded it, so the counterfactual is clip(f·X) rather than clip(f·clip(X))
+                    // (M-9). When the latent value is unavailable the approximation is disclosed
+                    // instead of a directional claim being made.
+                    $primaryLatent = array_key_exists('primaryRaw', $event) ? (float) $event['primaryRaw'] : null;
+                    $secondaryLatent = array_key_exists('secondaryRaw', $event) ? (float) $event['secondaryRaw'] : null;
+                    if ($primaryLatent === null || $secondaryLatent === null) {
+                        $latentUnavailable = true;
+                    }
+                    $scaledPrimary = ($primaryLatent ?? $primary) * $magnitudeSeries[$index];
+                    $treatedPrimary = QkDistributions::clamp($scaledPrimary, $clampMin, $clampMax);
+
+                    // Secondary probability and secondary magnitude are separate FAIR components.
+                    // Reuse the recorded Bernoulli uniform so a probability treatment removes exactly
+                    // the marginal secondary occurrences rather than drawing a new, uncorrelated event.
+                    $baselineSecondaryProbability = array_key_exists('secondaryProbability', $event)
+                        ? QkDistributions::clamp((float) $event['secondaryProbability'], 0.0, 1.0)
+                        : QkDistributions::clamp((float) ($scenario['inputExpectations']['secondaryLossProbability'] ?? 0.0), 0.0, 1.0);
+                    $treatedSecondaryProbability = QkDistributions::clamp(
+                        $baselineSecondaryProbability * $secondaryProbabilitySeries[$index],
+                        0.0,
+                        1.0
+                    );
+                    $secondaryUniform = isset($event['secondaryUniform']) && is_numeric($event['secondaryUniform'])
+                        ? (float) $event['secondaryUniform']
+                        : null;
+                    if ($secondaryUniform !== null) {
+                        $secondaryOccursTreated = $secondaryUniform < $treatedSecondaryProbability;
+                    } elseif ($baselineSecondaryProbability >= 1.0) {
+                        $secondaryOccursTreated = $treatedSecondaryProbability >= 1.0;
+                    } elseif ($baselineSecondaryProbability <= 0.0) {
+                        $secondaryOccursTreated = false;
+                    } else {
+                        $secondaryOccursTreated = $secondary > 0.0;
+                    }
+
+                    // A latent secondary magnitude is recorded for every material event by the engine.
+                    // Older saved vectors may not have it for a non-occurring secondary event; in that
+                    // case the capped baseline is the fallback and the approximation is disclosed.
+                    if ($secondaryProbabilitySeries[$index] === 1.0 && $secondaryMagnitudeSeries[$index] === 1.0) {
+                        // Exact no-op identity: when neither secondary lever moves, reuse the booked
+                        // baseline component rather than reconstructing it. This keeps a zero-effect
+                        // treatment bit-identical even for legacy vectors with incomplete latent fields.
+                        $scaledSecondary = $secondary;
+                        $treatedSecondary = $secondary;
+                    } else {
+                        $scaledSecondary = ($secondaryLatent ?? $secondary) * $secondaryMagnitudeSeries[$index];
+                        $treatedSecondary = !$secondaryOccursTreated
+                            ? 0.0
+                            : QkDistributions::clamp($scaledSecondary, $clampMin, $clampMax);
+                    }
+                    if ($treatedPrimary !== $scaledPrimary
+                        || ($secondaryOccursTreated && $treatedSecondary !== $scaledSecondary)) {
+                        $clampBound = true;
+                    }
+                    $treatedLoss += $treatedPrimary + $treatedSecondary;
                 }
                 $lossSeries[] = $treatedLoss;
+            }
+            if ($clampBound) {
+                // A component that reached its bound makes the modelled reduction depend on where the
+                // treatment is applied, so the disclosure has to reach the aggregate warning as well as
+                // the per-scenario flag (audit D-5). The direction is not asserted: clipping after the
+                // treatment can overstate or understate the reduction depending on the cap.
+                $clampWarning = true;
+                $notes[] = sprintf(
+                    'In %s, a treated primary or secondary loss component reached the documented clamp after the treatment was applied, so the modelled reduction is bounded by that clamp rather than by the treatment alone.',
+                    $code
+                );
+            }
+            if ($latentUnavailable) {
+                $notes[] = sprintf(
+                    'In %s, a recorded event lacked its pre-clamp component, so the treatment was applied to the capped loss; the reduction is an approximation.',
+                    $code
+                );
             }
             $baseMean = QkPercentile::mean((array) $scenario['losses']);
             $treatedMean = QkPercentile::mean($lossSeries);
@@ -301,9 +506,20 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
                 'frequencyFactor' => $frequencyMultiplier,
                 'magnitudeFactor' => $magnitudeMultiplier,
                 'kappa' => $baseMean > 0.0 ? $treatedMean / $baseMean : 1.0,
+                'kappaBasis' => 'simulated-mean',
                 'frequencyMultiplierRequested' => $frequencyMultiplier,
                 'magnitudeMultiplierRequested' => $magnitudeMultiplier,
-                'clampBound' => false,
+                'primaryMagnitudeMultiplierRequested' => $magnitudeMultiplier,
+                'secondaryProbabilityMultiplierRequested' => $secondaryProbabilityMultiplier,
+                'secondaryMagnitudeMultiplierRequested' => $secondaryMagnitudeMultiplier,
+                'magnitudeAppliesTo' => 'primary-operational-loss-only',
+                'frequencyAppliesTo' => 'material-loss-event-frequency',
+                'secondaryProbabilityAppliesTo' => 'secondary-event-occurrence-probability',
+                'secondaryMagnitudeAppliesTo' => 'secondary-loss-magnitude-only',
+                'secondaryCounterfactualBasis' => 'common-bernoulli-uniform-and-latent-secondary-magnitude',
+                'legacyMagnitudeMapping' => 'primaryMagnitude-only',
+                'clampBound' => $clampBound,
+                'latentBasis' => $latentUnavailable ? 'factor-on-capped-component' : 'latent-component',
                 'applied' => $applied,
                 'lossSeries' => $lossSeries,
                 'effectiveMode' => 'posterior-event-count-and-severity',
@@ -322,6 +538,13 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
                 $magnitudeMultiplier,
                 (array) $scenario['clamps']['lossMagnitude']
             ),
+            // A magnitude treatment scales primary and secondary magnitude alike. The secondary
+            // product is built from the pristine anchor (CAL-2.6), so it must be scaled explicitly.
+            'baseAnchor' => qk_decision_scale_input(
+                (array) ($scenario['ranges']['baseAnchor'] ?? $scenario['ranges']['lossMagnitudeAnchor']),
+                $magnitudeMultiplier,
+                (array) $scenario['clamps']['lossMagnitude']
+            ),
         ];
 
         $originalSusceptibility = (float) $scenario['inputExpectations']['susceptibility'];
@@ -335,6 +558,7 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
         }
         $treatedRanges = (array) $scenario['ranges'];
         $treatedRanges['lossMagnitudeAnchor'] = $inputs['anchor'];
+        $treatedRanges['baseAnchor'] = $inputs['baseAnchor'];
         $treatedMagnitude = FairEngine::expectedLossMagnitude($treatedRanges, $lossClamp);
 
         $alpha = $originalSusceptibility > 0.0
@@ -376,8 +600,12 @@ function qk_decision_scenario_factors(array $vectors, array $treatments, array $
             'frequencyFactor' => $alpha,
             'magnitudeFactor' => $beta,
             'kappa' => $alpha * $beta,
+            'kappaBasis' => 'analytic-expected-value',
             'frequencyMultiplierRequested' => $frequencyMultiplier,
             'magnitudeMultiplierRequested' => $magnitudeMultiplier,
+            'magnitudeAppliesTo' => 'primary-operational-loss-only',
+                'frequencyAppliesTo' => 'material-loss-event-frequency',
+                'secondaryEffectAssumption' => 'unchanged-no-evidence-in-curated-levers',
             'clampBound' => $clamped,
             'applied' => $applied,
         ];

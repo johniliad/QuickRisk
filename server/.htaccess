@@ -1,4 +1,4 @@
-# FAIR QuickRisk — Apache configuration for ~/public_html/quickrisk/
+# QuickRisk — Apache configuration for ~/public_html/quickrisk/
 #
 # Deployed alongside the compiled React assets and the PHP API. This file must not
 # contain secrets and must never be served as content.
@@ -83,9 +83,11 @@ ErrorDocument 503 /errors/503.html
 # ---------------------------------------------------------------------------
 # Never serve model files, configuration, source, maps or development artefacts.
 # The authoritative model lives outside the web root; these rules are defence in
-# depth in case a copy is ever placed here by mistake.
+# depth in case a copy is ever placed here by mistake. The public, provenance-only
+# evidence atlas is the one deliberate JSON exception: it is generated without
+# posterior draws or server-only parameter fields and is linked from the methodology.
 # ---------------------------------------------------------------------------
-<FilesMatch "\.(json|md|map|ts|tsx|jsx|lock|log|bak|sql|yml|yaml|ini|env|dist)$">
+<FilesMatch "^(?!evidence-atlas\.json$).*\.(json|md|map|ts|tsx|jsx|lock|log|bak|sql|yml|yaml|ini|env|dist)$">
     <IfModule mod_authz_core.c>
         Require all denied
     </IfModule>

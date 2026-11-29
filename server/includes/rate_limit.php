@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — calculation rate limiting.
+ * QuickRisk — calculation rate limiting.
  *
  * Zero-retention note: this component stores only a salted hash of a client
  * identifier together with a request counter and a window index. It never stores,
@@ -47,6 +47,54 @@ final class QkRateLimiter
     /**
      * @param array<string,mixed> $settings
      */
+
+    /**
+     * Best-effort cross-process concurrency control using lock slots keyed by the same salted
+     * client hash as the request counter. It stores no assessment data.
+     *
+     * @param array<string,mixed> $config
+     * @return array<int,resource>
+     */
+    public static function acquireConcurrency(array $config, string $clientIdentifier): array
+    {
+        $settings = (array) ($config['rateLimit'] ?? []);
+        if (($settings['enabled'] ?? true) !== true) {
+            return [];
+        }
+        $maximum = max(1, (int) ($settings['maxConcurrentPerClient'] ?? 2));
+        $directory = (string) ($settings['storePath'] ?? '');
+        if ($directory === '' || !self::ensureDirectory($directory)) {
+            return [];
+        }
+        $key = self::key($settings, $clientIdentifier);
+        for ($slot = 0; $slot < $maximum; $slot++) {
+            $path = $directory . DIRECTORY_SEPARATOR . 'qk_concurrent_' . $key . '_' . $slot . '.lock';
+            $handle = @fopen($path, 'c+');
+            if ($handle !== false && flock($handle, LOCK_EX | LOCK_NB)) {
+                return [$handle];
+            }
+            if ($handle !== false) {
+                fclose($handle);
+            }
+        }
+        throw new QkRequestException(
+            'RATE_LIMITED',
+            'Too many simultaneous calculation requests from this client. Please wait for one to finish.',
+            429
+        );
+    }
+
+    /** @param array<int,resource> $handles */
+    public static function releaseConcurrency(array $handles): void
+    {
+        foreach ($handles as $handle) {
+            if (is_resource($handle)) {
+                flock($handle, LOCK_UN);
+                fclose($handle);
+            }
+        }
+    }
+
     private static function key(array $settings, string $clientIdentifier): string
     {
         $salt = (string) ($settings['clientHashSalt'] ?? '');

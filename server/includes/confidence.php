@@ -3,12 +3,16 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — input-confidence scoring.
+ * QuickRisk — input-confidence scoring.
  *
- * This is a heuristic indicator of answer completeness, answer availability and the width of
- * the resulting distribution. It is deliberately NOT statistical confidence, NOT a confidence
- * interval and NOT a probability that the result is correct. Every response reports that basis
- * explicitly (basis = heuristic-input-quality, isStatisticalConfidence = false).
+ * This is a heuristic indicator of answer completeness, answer availability and calibration
+ * status. It is deliberately NOT statistical confidence, NOT a confidence interval and NOT a
+ * probability that the result is correct. Every response reports that basis explicitly
+ * (basis = heuristic-input-quality, isStatisticalConfidence = false).
+ *
+ * The width of the predictive distribution is reported alongside the score in
+ * `distributionWidth` but is not deducted from it: a volatile risk is a property of the exposure,
+ * not evidence that the answers were poor (audit P2-2).
  *
  * While the calibration remains provisional the highest available level is capped at the
  * configured maximum, because the calibration values are heuristic and have not been
@@ -63,13 +67,28 @@ final class QkConfidence
 
         $veryWide = (float) ($widthThresholds['veryWide'] ?? 2.0);
         $wide = (float) ($widthThresholds['wide'] ?? 1.2);
+        // Predictive width describes the risk, not the quality of the answers, so it is disclosed
+        // and deliberately NOT deducted from an input-confidence score (audit P2-2). The configured
+        // penalty is reported as withheld so the intent of the parameter remains visible.
+        $widthBand = 'contained';
+        $withheldPenalty = 0;
         if ($coefficientOfVariation >= $veryWide) {
-            $score -= (int) ($penalties['veryWideDistribution'] ?? 0);
-            $reasons[] = 'The simulated loss distribution is very wide relative to its average.';
+            $widthBand = 'veryWide';
+            $withheldPenalty = (int) ($penalties['veryWideDistribution'] ?? 0);
+            $reasons[] = 'The simulated loss distribution is very wide relative to its average. This describes the predictive spread, not the quality of the answers, so it does not reduce the score.';
         } elseif ($coefficientOfVariation >= $wide) {
-            $score -= (int) ($penalties['wideDistribution'] ?? 0);
-            $reasons[] = 'The simulated loss distribution is wide relative to its average.';
+            $widthBand = 'wide';
+            $withheldPenalty = (int) ($penalties['wideDistribution'] ?? 0);
+            $reasons[] = 'The simulated loss distribution is wide relative to its average. This describes the predictive spread, not the quality of the answers, so it does not reduce the score.';
         }
+        $distributionWidth = [
+            'coefficientOfVariation' => $coefficientOfVariation,
+            'band' => $widthBand,
+            'thresholds' => ['wide' => $wide, 'veryWide' => $veryWide],
+            'affectsScore' => false,
+            'withheldPenalty' => $withheldPenalty,
+            'note' => 'Width is a property of the predictive distribution and is reported alongside the score rather than deducted from it.',
+        ];
 
         $provisionalStatuses = (array) ($config['provisionalCalibrationStatuses'] ?? []);
         $isProvisional = in_array($releaseStatus, $provisionalStatuses, true);
@@ -94,10 +113,10 @@ final class QkConfidence
         }
 
         if ($reasons === []) {
-            $reasons[] = 'All required answers were provided and the simulated distribution is reasonably contained.';
+            $reasons[] = 'All required answers were provided.';
         }
 
-        return self::presentation($score, $level, $reasons, $config, $levelCapApplied, $maximumLevel);
+        return self::presentation($score, $level, $reasons, $config, $levelCapApplied, $maximumLevel, $distributionWidth);
     }
 
     /**
@@ -130,7 +149,7 @@ final class QkConfidence
 
         $reasons = ['Overall input confidence is the average of the five scenario input-confidence scores.'];
         if ($level === self::LEVEL_LOW) {
-            $reasons[] = 'Several answers were Unknown or the modelled ranges are wide, so the result should be treated as a directional indication only.';
+            $reasons[] = 'Several answers were Unknown or the calibration remains provisional, so the result should be treated as a directional indication only.';
         } elseif ($level === self::LEVEL_MEDIUM) {
             $reasons[] = 'Some uncertainty remains in the inputs or the calibration, so the range should be read as indicative.';
         }
@@ -155,6 +174,7 @@ final class QkConfidence
     /**
      * @param array<int,string> $reasons
      * @param array<string,mixed> $config
+     * @param array<string,mixed>|null $distributionWidth
      * @return array<string,mixed>
      */
     private static function presentation(
@@ -163,7 +183,8 @@ final class QkConfidence
         array $reasons,
         array $config,
         bool $levelCapApplied,
-        string $maximumLevel
+        string $maximumLevel,
+        ?array $distributionWidth = null
     ): array {
         return [
             'score' => $score,
@@ -174,6 +195,12 @@ final class QkConfidence
             'displayLabel' => (string) ($config['displayLabel'] ?? 'Input confidence'),
             'levelCapApplied' => $levelCapApplied,
             'maximumLevelWhenProvisional' => $maximumLevel,
+            'distributionWidth' => $distributionWidth ?? [
+                'coefficientOfVariation' => null,
+                'band' => 'not-applicable',
+                'affectsScore' => false,
+                'note' => 'Overall input confidence describes the quality of the answers; the predictive spread of each scenario is reported with that scenario.',
+            ],
         ];
     }
 

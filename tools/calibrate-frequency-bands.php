@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — evidence-anchored frequency-band calibration (legacy fallback).
+ * QuickRisk — evidence-anchored frequency-band calibration (legacy fallback).
  *
  * Derives fallback frequency bands from documented public evidence:
  *   - DSIT Cyber Security Breaches Survey 2025/2026 prevalence by organisation size

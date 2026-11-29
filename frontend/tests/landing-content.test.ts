@@ -60,7 +60,7 @@ describe('landing journey content', () => {
   it('matches the question count the journey map derives from the model', () => {
     const totalQuestions = publicModel.profileQuestions.length + publicModel.scenarios.length * 2;
     expect(publicModel.scenarios).toHaveLength(5);
-    expect(totalQuestions).toBe(18);
+    expect(totalQuestions).toBe(21);
   });
 
   it('names the three audiences and the artefact each one receives', () => {
@@ -147,8 +147,19 @@ describe('landing entry actions', () => {
     expect(LANDING_QUICK_PICKER_LABEL).toContain('Scenario');
   });
 
-  it('states that all three paths share one model and store nothing', () => {
+  it('states that all three paths share one model and do not persist answers', () => {
     expect(LANDING_ENTRY_NOTE).toContain('same server-side model');
-    expect(LANDING_ENTRY_NOTE).toContain('Nothing is stored');
+    expect(LANDING_ENTRY_NOTE).toContain('No assessment content is persisted');
+  });
+
+  it('names the active scenarios in the active order', () => {
+    expect(SAMPLE_SCENARIO_RESULTS.map((scenario) => scenario.name)).toEqual(
+      publicModel.scenarios.map((scenario) => scenario.shortLabel),
+    );
+  });
+
+  it('states that the quick check still requires the organisation profile', () => {
+    const quick = LANDING_ENTRY_ACTIONS.find((action) => action.key === 'quick');
+    expect(quick?.description).toContain('organisation profile is still required');
   });
 });

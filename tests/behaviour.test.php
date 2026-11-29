@@ -117,7 +117,11 @@ return [
         assertRelativeClose(
             (float) $knownScenario['statistics']['expectedAnnualLoss'],
             (float) $unknownScenario['statistics']['expectedAnnualLoss'],
-            0.03,
+            // The Unknown answer widens the severity tail, so the sample mean over the roughly
+            // 300 material events a 5,000-iteration run produces carries a standard error near
+            // 12%. The invariant is that Unknown does not shift the central estimate (a 3x
+            // uplift, as CAL-1.0 produced, still fails this), not that two runs agree to 3%.
+            0.20,
             'Unknown answers must retain the unchanged-reference posterior'
         );
         assertGreaterThan(
@@ -133,14 +137,14 @@ return [
         $derived = qk_test_calculate(qk_test_payload(qk_test_profile(['QP8' => 'UNKNOWN'])));
 
         assertSame(
-            'elicitation-adjusted-reference-severity',
+            'reported-daily-disruption-cost',
             qk_test_scenario($reported, 'S1')['lossAnchorSource'],
-            'A reported disruption cost must adjust the reference severity'
+            'A reported disruption cost must anchor the loss magnitude'
         );
         assertSame(
-            'reference-class-severity',
+            'derived-from-profile',
             qk_test_scenario($derived, 'S1')['lossAnchorSource'],
-            'An unknown disruption cost must retain reference-class severity'
+            'An unknown disruption cost must fall back to the derived anchor'
         );
         assertGreaterThan(
             (float) $derived['portfolio']['confidence']['score'],

@@ -82,8 +82,9 @@ import {
  * Fallback seed for the sample or for a legacy response that did not disclose one.
  *
  * Current responses disclose their actual in-memory seed in `meta.simulationSeed`. Decision Lab
- * sends that value with the reported iteration count, so the server replays the exact Results run
- * instead of choosing another modelling basis. The seed is disposable and is never persisted.
+ * sends that value with the reported iteration count, so the server replays the Results simulated
+ * path instead of choosing another modelling basis. The questionnaire does not persist the seed;
+ * an explicitly saved Decision Lab analysis records it as provenance.
  */
 const RESULTS_SIMULATION_SEED_FALLBACK = 20261029;
 
@@ -93,11 +94,10 @@ const RESULTS_ITERATION_FALLBACK = 5_000;
 /**
  * Relative gap above which a baseline is treated as describing different answers.
  *
- * The assessment endpoint seeds each calculation randomly, so the Results figure and the
- * Decision Lab replay are two draws from the same model. Measured on the reference profile at
- * 5,000 iterations, the portfolio indicative annual exposure moves by less than 0.5% between seeds;
- * an edited answer changes a scenario's frequency or magnitude band and moves the portfolio by
- * several percent. 2% therefore separates sampling noise from an answer change with margin.
+ * Current assessment responses disclose a deterministic seed, so an unchanged replay should match
+ * the simulated-path mean essentially exactly; a 1e-9 relative tolerance is used in that case. The
+ * 2% fallback only covers legacy responses that did not disclose a seed, where the comparison was
+ * across Monte Carlo draws. An edited answer changes the calculation identity and moves the replay.
  */
 const BASELINE_NOISE_TOLERANCE = 0.02;
 
@@ -244,13 +244,23 @@ function TreatmentCard({
   const effect = [
     treatment.causalEffects.frequency === null
       ? null
-      : `event frequency ${Math.round(treatment.causalEffects.frequency.min * 100)}–${Math.round(
+      : `material loss-event frequency ${Math.round(treatment.causalEffects.frequency.min * 100)}–${Math.round(
           treatment.causalEffects.frequency.max * 100,
         )}%`,
-    treatment.causalEffects.magnitude === null
+    (treatment.causalEffects.magnitude ?? treatment.causalEffects.primaryMagnitude ?? null) === null
       ? null
-      : `loss magnitude ${Math.round(treatment.causalEffects.magnitude.min * 100)}–${Math.round(
-          treatment.causalEffects.magnitude.max * 100,
+      : `primary operational loss magnitude ${Math.round(
+          (treatment.causalEffects.magnitude ?? treatment.causalEffects.primaryMagnitude)!.min * 100,
+        )}–${Math.round((treatment.causalEffects.magnitude ?? treatment.causalEffects.primaryMagnitude)!.max * 100)}%`,
+    treatment.causalEffects.secondaryProbability == null
+      ? null
+      : `secondary-loss probability ${Math.round(treatment.causalEffects.secondaryProbability.min * 100)}–${Math.round(
+          treatment.causalEffects.secondaryProbability.max * 100,
+        )}%`,
+    treatment.causalEffects.secondaryMagnitude == null
+      ? null
+      : `secondary-loss magnitude ${Math.round(treatment.causalEffects.secondaryMagnitude.min * 100)}–${Math.round(
+          treatment.causalEffects.secondaryMagnitude.max * 100,
         )}%`,
   ].filter((entry): entry is string => entry !== null);
 
@@ -295,6 +305,16 @@ function TreatmentCard({
         {MECHANISM_LABELS[treatment.mechanismGroup as MechanismGroup] ?? treatment.mechanismGroup} ·{' '}
         {evidence.label} ({evidence.confidence})
       </p>
+      {treatment.evidenceDetails === undefined ? null : (
+        <p className="m-0 text-micro text-muted">
+          Evidence basis: {treatment.evidenceDetails.quantitativeEffectMeasured ? 'measured effect' : 'elicited assumption — not measured efficacy'}.
+          Mapped to{' '}
+          {Object.values(treatment.evidenceDetails.componentMapping)
+            .map((component) => component.modelComponent)
+            .join('; ') || 'no model component'}
+          . Transportability is limited by implementation coverage, configuration quality and organisation fit.
+        </p>
+      )}
       <div>
         <Checkbox
           id={`treatment-${treatment.id}`}
@@ -330,11 +350,7 @@ export function DecisionLabView() {
   const symbol = results?.meta.currencySymbol === '' || results?.meta.currencySymbol === undefined
     ? '€'
     : results.meta.currencySymbol;
-  // Derived from the active model, never hard-coded: the questionnaire already exposes the
-  // profile question count and two questions per scenario.
-  const questionCount = publicModel.profileQuestions.length + publicModel.scenarios.length * 2;
-
-  // The assessment's own run: the same published seed and iteration budget are re-sent below, so
+  // The assessment's own run: the same disclosed seed and iteration budget are re-sent below, so
   // the server replays the results page configuration instead of choosing another basis.
   const resultsIterations = results?.meta.iterations ?? RESULTS_ITERATION_FALLBACK;
   const resultsSimulationSeed =
@@ -344,6 +360,14 @@ export function DecisionLabView() {
     && Number.isFinite(results.portfolio.expectedAnnualLoss)
       ? results.portfolio.expectedAnnualLoss
       : null;
+  // Decision Lab replays the joint Monte Carlo event paths. When the results headline is the
+  // deterministic particle-integrated mean, the simulation-path reconciliation must therefore use
+  // the disclosed raw Monte Carlo mean rather than the headline exact mean.
+  const resultsPortfolioReplayEal =
+    typeof results?.portfolio?.simulatedAnnualLossMean === 'number'
+    && Number.isFinite(results.portfolio.simulatedAnnualLossMean)
+      ? results.portfolio.simulatedAnnualLossMean
+      : resultsPortfolioEal;
 
   const reloadCatalogue = useCallback(async (): Promise<TreatmentCatalogue> => {
     const csrfToken = await initSession();
@@ -450,18 +474,18 @@ export function DecisionLabView() {
   /**
    * Whether the calculated baseline still describes the answers the results page used.
    *
-   * `true` means the replay lands within Monte Carlo noise of the portfolio figure on the results
-   * page, so nothing material moved since it was calculated. `false` means the gap is larger than
-   * sampling noise can explain, which is what an edited answer looks like (the in-memory Results
+   * `true` means the replay matches the portfolio simulated-path mean within the applicable replay
+   * tolerance, so nothing material moved since it was calculated. `false` means the gap exceeds that
+   * tolerance, which is what an edited answer or model-identity change looks like (the in-memory Results
    * response is then stale for the current answers), so the screen must say the two surfaces no
    * longer describe the same answers. `null` means there is nothing to compare yet.
    */
   const baselineCarriedFromResults =
-    comparison === null || resultsPortfolioEal === null
+    comparison === null || resultsPortfolioReplayEal === null
       ? null
-      : Math.abs(comparison.baseline.expectedAnnualLoss - resultsPortfolioEal)
+      : Math.abs(comparison.baseline.expectedAnnualLoss - resultsPortfolioReplayEal)
         <= (results?.meta.simulationSeed === undefined ? BASELINE_NOISE_TOLERANCE : 1.0e-9)
-          * resultsPortfolioEal;
+          * resultsPortfolioReplayEal;
   const portfolioDecisionAvailable =
     appetite.annualLossLimit !== null && Number.isFinite(appetite.annualLossLimit) && appetite.annualLossLimit > 0;
 
@@ -921,16 +945,16 @@ export function DecisionLabView() {
               runs.
             </>
           )}{' '}
-          Treated figures are recalculated on the server from your {questionCount} answers with QuickRisk
+          Treated figures are recalculated on the server from the assessment answers with QuickRisk
           model {results.meta.modelId} version {results.meta.modelVersion} · Decision Lab methodology{' '}
-          {comparison?.provenance.decisionMethodologyVersion ?? '2.0'}.
+          {comparison?.provenance.decisionMethodologyVersion ?? DECISION_METHODOLOGY_VERSION}.
         </p>
-        {comparison !== null && baselineCarriedFromResults === false && resultsPortfolioEal !== null ? (
+        {comparison !== null && baselineCarriedFromResults === false && resultsPortfolioReplayEal !== null ? (
           <Alert tone="warning" title="The baseline no longer matches the results page">
             <p className="m-0">
               Your answers changed after the results were calculated. This baseline is{' '}
               {formatBoardMoney(comparison.baseline.expectedAnnualLoss, symbol)}, while the results page
-              shows {formatBoardMoney(resultsPortfolioEal, symbol)} — a gap larger than the replay tolerance at{' '}
+              replayed as {formatBoardMoney(resultsPortfolioReplayEal, symbol)} — a gap larger than the replay tolerance at{' '}
               {formatIterations(resultsIterations)} iterations. Recalculate the assessment so both screens
               describe the same answers.
             </p>
@@ -1106,7 +1130,7 @@ export function DecisionLabView() {
           <p className="m-0 text-micro text-muted">
             Portfolio selection uses the indicative-exposure criterion only. High-end modeled loss and
             exceedance probability remain part of the exact treatment comparison but are not used
-            to rank portfolios, because they require a joint scenario-dependence model.
+            to rank portfolios, because they are sensitive to joint-tail and dependence assumptions.
             {portfolioDecisionAvailable
               ? ''
               : ' Enter an exposure limit to enable portfolio evaluation.'}
@@ -1143,6 +1167,41 @@ export function DecisionLabView() {
                 </p>
               </Alert>
             ) : null}
+            <details className="rounded-control border border-line-subtle bg-surface-raised p-3">
+              <summary className="cursor-pointer text-small font-semibold text-accent-strong">
+                How overlapping treatments are combined
+              </summary>
+              <div className="mt-3 grid gap-3 text-small text-muted">
+                <p className="m-0">
+                  Within one mechanism group, the largest realised effect in each simulated year receives full credit;
+                  every additional overlapping effect receives only {Math.round(comparison.provenance.sameGroupIndependentCoverage * 100)}%
+                  independent coverage. Different mechanism groups are treated as independent in that simulated year. This is a
+                  documented assumption ensemble, not measured dependence.
+                </p>
+                <p className="m-0">
+                  Frequency, primary magnitude, secondary probability and secondary magnitude are combined as separate causal
+                  levers; percentages are never added together.
+                </p>
+                <div className="grid gap-2">
+                  {Object.entries(comparison.factors.byScenario).map(([scenarioCode, factor]) => {
+                    const scenarioName = publicModel.scenarios.find((scenario) => scenario.code === scenarioCode)?.name ?? scenarioCode;
+                    const secondaryProbability = factor.secondaryProbabilityMultiplierRequested ?? factor.secondaryProbabilityFactor ?? 1;
+                    const secondaryMagnitude = factor.secondaryMagnitudeMultiplierRequested ?? factor.secondaryMagnitudeFactor ?? 1;
+                    return (
+                      <div key={scenarioCode} className="rounded-control border border-line-subtle bg-surface-base p-2">
+                        <p className="m-0 font-semibold text-heading">{scenarioCode} · {scenarioName}</p>
+                        <p className="m-0 text-micro text-muted">
+                          Remaining drivers: frequency {(factor.frequencyFactor * 100).toFixed(1)}% · primary magnitude{' '}
+                          {(factor.magnitudeFactor * 100).toFixed(1)}% · secondary probability {(secondaryProbability * 100).toFixed(1)}% ·
+                          secondary magnitude {(secondaryMagnitude * 100).toFixed(1)}%
+                        </p>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </details>
+
             <div className="grid gap-3 sm:grid-cols-2">
               <div className="rounded-control border border-border p-3">
                 <p className="m-0 text-micro font-semibold uppercase tracking-[0.08em] text-muted">
@@ -1211,9 +1270,8 @@ export function DecisionLabView() {
               <DataProvenance
                 provenance={decisionBaselineEalProvenance({
                   ...comparison.provenance,
-                  questionCount,
                   baselineCarriedFromResults,
-                  resultsPortfolioEal,
+                  resultsPortfolioEal: resultsPortfolioReplayEal,
                 })}
               />
               <DataProvenance provenance={decisionTreatedEalProvenance(comparison.provenance)} />

@@ -22,7 +22,7 @@ const capturedResponse = readFileSync(
 test('the header brand returns to the site root', async ({ page }) => {
   await page.goto('/');
 
-  await expect(page.getByRole('link', { name: 'FAIR QuickRisk home' })).toHaveAttribute(
+  await expect(page.getByRole('link', { name: 'QuickRisk home' })).toHaveAttribute(
     'href',
     'https://quickrisk.iliadis.net/',
   );

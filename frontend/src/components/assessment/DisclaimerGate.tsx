@@ -19,7 +19,7 @@ const ACKNOWLEDGEMENT_ID = 'disclaimer-acknowledgement';
  *
  * When the answers in the tab are already complete — the 60-second sample, or an
  * assessment the visitor has finished but not calculated — the gate offers the
- * calculation directly instead of walking eighteen answered questions again. The
+ * calculation directly instead of walking the answered questions again. The
  * acknowledgement is still required; nothing is calculated on the visitor's behalf.
  */
 export function DisclaimerGate() {
@@ -50,7 +50,7 @@ export function DisclaimerGate() {
         title="Purpose, limitations and disclaimer"
         lede={
           <p className="m-0">
-            FAIR QuickRisk is a rapid, probabilistic estimate of financial cyber-risk exposure. Please read the
+            QuickRisk is a rapid, probabilistic estimate of financial cyber-risk exposure. Please read the
             limitations below before starting.
           </p>
         }

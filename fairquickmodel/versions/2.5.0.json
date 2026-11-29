@@ -1,0 +1,132 @@
+{
+  "modelId": "FAIR-QK-2.0",
+  "modelVersion": "2.5.0",
+  "schemaVersion": "2.5.0",
+  "calibrationVersion": "CAL-3.4",
+  "applicationVersion": "1.4.0",
+  "releaseStatus": "provisional-release",
+  "releasedOn": "2026-11-27",
+  "supersedesModelVersion": "2.0.0",
+  "currency": "EUR",
+  "currencySymbol": "€",
+  "locale": "en-GB",
+  "defaultIterations": 10000,
+  "maxIterations": 50000,
+  "allowedIterations": [
+    1000,
+    5000,
+    10000,
+    25000,
+    50000
+  ],
+  "lossThresholds": [
+    100000,
+    500000,
+    1000000,
+    5000000,
+    10000000
+  ],
+  "scenarioOrder": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5"
+  ],
+  "profileQuestionOrder": [
+    "QP1",
+    "QP2",
+    "QP3",
+    "QP4",
+    "QP5",
+    "QP6",
+    "QP7",
+    "QP8",
+    "QP9",
+    "QP10",
+    "QP11"
+  ],
+  "requiredProfileQuestions": [
+    "QP1",
+    "QP2",
+    "QP3",
+    "QP4",
+    "QP5",
+    "QP6",
+    "QP7",
+    "QP9"
+  ],
+  "optionalProfileQuestions": [
+    "QP8",
+    "QP10",
+    "QP11"
+  ],
+  "scenarioQuestionCodes": [
+    "A",
+    "B"
+  ],
+  "disclaimerVersion": "DISC-2.0",
+  "methodologyVersion": "METH-2.1",
+  "privacyNoticeVersion": "PRIV-1.1",
+  "positioningVersion": "POS-1.0",
+  "retentionMode": "zero-retention",
+  "portfolioPercentilesAvailable": true,
+  "realisedAnnualTotalsModelled": true,
+  "annualisationMethod": "posterior-predictive-compound-poisson-annual-total",
+  "sensitivityAvailable": true,
+  "inference": {
+    "type": "bayesian-hierarchical-reference-class",
+    "packagePath": "inference",
+    "annualModel": "compound-poisson-zero-inflated-lognormal",
+    "jointDependence": "shared-posterior-draw",
+    "optionalEvidence": [
+      "materialLossEventCount",
+      "observationWindowYears",
+      "incidentCountBasis",
+      "detectionMaturity"
+    ]
+  },
+  "modelChangeSummary": "FAIR-QK-2.0 replaces the active heuristic band calibration with a Bayesian reference-class posterior informed by documented public evidence, a zero-inflated compound-Poisson annual-loss simulation, joint posterior scenario dependence, an optional material-loss event count, and posterior-integrated treatment uncertainty. The legacy FAIR-QK-1.3 engine remains available only when a valid active posterior package is unavailable. CAL-2.1 corrects the loss-magnitude construction: one material event costs the organisation's daily disruption-cost anchor multiplied by the impact-answer band and moment-matched to a lognormal, while the reference-class posteriors supply organisation-size frequency and materiality rather than an absolute severity scale. CAL-2.2 makes the magnitude chain use the parameters the package already publishes: the anchor enters with qp8Elasticity around qp8ReferenceDailyCostEUR, scenarioScaling.impactScale is applied to the impact band, an unknown anchor is scaled by the organisation-size modifier, and the reported per-event severity is the mean over material events rather than the mean annual total. CAL-2.3 restores the FAIR secondary-loss decomposition (independent SLEF Bernoulli and SLM lognormal per event), matches lognormal loss magnitudes to exact triangular product moments, and declares a severity sigma floor. CAL-3.1 corrects the secondary-loss event probability: the logit-normal mean is centred on a deterministic probability grid instead of reusing the lognormal -sigma^2/2 correction, and an Unknown answer widens the dispersion rather than the level. It also retires the packaged reference-severity and primary-share fields that no runtime path priced, compares the severity quantile check in one currency, and reports Monte Carlo error as its own quantity. CAL-3.3 implements the Rank 1-10 scientific corrections: coherent probability-scale frequency construction, deterministic replay seeds, exact weighted headline means, linear disruption-cost anchoring, exact all-particle sensitivity, numeric calculation tracing, component-specific Decision Lab levers, explicit evidence windows, short-horizon Live framing and honest calibration-validation labels. CAL-3.4 decomposes loss elicitation into disruption duration, response/recovery cost and secondary consequence cost; incident evidence records count basis and detection maturity; source and treatment evidence become machine-readable; exact streamed progress and sensitivity precomputation are added.",
+  "files": {
+    "content": "content.json",
+    "questions": "questions.json",
+    "answerOptions": "answer-options.json",
+    "scenarios": "scenarios.json",
+    "parameters": "parameters.json"
+  },
+  "visibility": {
+    "public": [
+      "manifest.json",
+      "content.json",
+      "questions.json",
+      "answer-options.json",
+      "scenarios.json",
+      "evidence-atlas.json",
+      "versions/"
+    ],
+    "serverOnly": [
+      "parameters.json",
+      "inference/"
+    ],
+    "note": "parameters.json contains calibration values and must never be bundled into the browser build or exposed by Apache. evidence-atlas.json is public provenance metadata only."
+  },
+  "documentation": {
+    "modelDocumentation": "docs/MODEL_DOCUMENTATION_FAIR-QK-2.0.md",
+    "releaseChecklist": "requirements/RELEASE_CHECKLIST.md",
+    "zeroRetentionProof": "requirements/ZERO_RETENTION_PROOF.md",
+    "auditReport": "requirements/AUDIT_RESPONSE_FAIR-QK-1.1.md"
+  },
+  "supersedes": "2.0.0",
+  "replacesModelVersion": "2.4.0",
+  "evidencePackage": "EVID-QK-2.1.0",
+  "posteriorPackage": "PINF-QK-3.4.0",
+  "calibrationChangePolicy": "Evidence, model code, posterior draws and validation gates are versioned together. A package may be active only when its calibration report passes the declared reference-fit checks, is non-synthetic and is hash-verified.",
+  "changes": [
+    "CAL-3.4 reinterprets the scenario impact answer as full-disruption-equivalent downtime duration and separates direct response/recovery cost (QP10) from secondary consequence cost (QP11).",
+    "CAL-3.4 replaces secondary magnitude proportional reuse of the disruption anchor with direct secondary-consequence elicitation and disclosed organisation-size fallbacks.",
+    "CAL-3.4 records incident-count basis and detection/reporting maturity and applies a versioned power-likelihood reliability weight rather than treating noisy counts as exact measurements.",
+    "CAL-3.4 adds EM-1.0 machine-readable source-evidence metadata covering sampling unit, conditioning population, weighting, detection basis, employee bands, observation window, currency, source locators and transportability limitations.",
+    "CAL-3.4 exposes TE-1.0 treatment-effect metadata in Decision Lab, including quantitative measurement status, component mapping and transportability limitations.",
+    "QKE-2.5.0 reuses mathematically invariant frequency and magnitude components for exact sensitivity without approximation and streams deterministic weighted calculation progress as NDJSON without creating jobs or storing assessment data. The current release also publishes an EA-1.0 machine-checkable evidence atlas and heuristic QP8/QP10/QP11 input-quality review warnings that never alter the calculation."
+  ]
+}

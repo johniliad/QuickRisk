@@ -196,6 +196,9 @@ const treatmentSchema = z.object({
   causalEffects: z.object({
     frequency: effectEstimateSchema.nullable(),
     magnitude: effectEstimateSchema.nullable(),
+    primaryMagnitude: effectEstimateSchema.nullable().optional(),
+    secondaryProbability: effectEstimateSchema.nullable().optional(),
+    secondaryMagnitude: effectEstimateSchema.nullable().optional(),
   }),
   implementationDelayDays: z.number().int().nonnegative(),
   initialCost: z.object({ amount: z.number(), currency: z.string() }),
@@ -308,8 +311,13 @@ const comparisonSchema = z.object({
       z.object({
         frequencyFactor: z.number(),
         magnitudeFactor: z.number(),
+        secondaryProbabilityFactor: z.number().optional(),
+        secondaryMagnitudeFactor: z.number().optional(),
+        secondaryProbabilityMultiplierRequested: z.number().optional(),
+        secondaryMagnitudeMultiplierRequested: z.number().optional(),
         kappa: z.number(),
         clampBound: z.boolean(),
+        applied: z.array(z.object({ id: z.string(), group: z.string(), coverage: z.number() })).optional(),
       }),
     ),
     notes: z.array(z.string()),

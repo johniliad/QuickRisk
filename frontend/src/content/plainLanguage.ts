@@ -32,6 +32,19 @@ export const PERCENTILE_TECHNICAL: Readonly<Record<PercentileKey, string>> = {
 };
 
 // ---------------------------------------------------------------------------
+// Questionnaire plausibility hint. The daily disruption-cost answer scales every
+// modelled event cost, so an answer below a fraction of one day's revenue is
+// surfaced before the estimate is produced. The model is never overridden.
+// ---------------------------------------------------------------------------
+export const DISRUPTION_ANCHOR_HINT_TITLE = 'Check this against your revenue band';
+
+export function disruptionAnchorHint(dailyRevenueMidpointValue: number, symbol: string): string {
+  const dailyRevenue = formatMoney(dailyRevenueMidpointValue, symbol);
+
+  return `Your revenue band implies roughly ${dailyRevenue} of revenue per day. The operational downtime component of every modelled event is scaled from this daily disruption-cost answer; response/recovery and secondary consequence costs are estimated separately. If a day of major disruption would cost more than the band you selected, choose the higher band.`;
+}
+
+// ---------------------------------------------------------------------------
 // "Confidence" is heuristic input quality, not statistical confidence. The level
 // words are renamed for the executive; the /100 score is intentionally unchanged.
 // ---------------------------------------------------------------------------
@@ -84,7 +97,7 @@ export const CORE_DISCLOSURE: readonly DisclosureRow[] = [
     business: 'Indicative annual exposure — €X / year',
     model: 'Posterior-predictive mean annual total loss',
     formula:
-      'For each simulated year, draw a Poisson material-event count and per-event severities, sum the event losses, then average across years. The portfolio mean is the sum of scenario means.',
+      'Annual total loss is integrated exactly over every evidence-weighted posterior particle using the probability-weighted Poisson event-count distribution. The raw simulated mean is disclosed as a numerical check, and the portfolio mean is the sum of scenario expectations.',
     source: 'portfolio.expectedAnnualLoss — QkPosteriorEngine / server/includes/posterior_engine.php',
   },
   {
@@ -121,15 +134,15 @@ export const CORE_DISCLOSURE: readonly DisclosureRow[] = [
     business: 'Estimate precision — Good / Moderate / Rough',
     model: 'Heuristic input quality (renamed from High / Medium / Low)',
     formula:
-      'Reflects how many answers were left “Unknown” and how wide the resulting range is. Not statistical confidence.',
+      'Reflects how many answers were left “Unknown” and the provisional calibration status. Predictive width is disclosed separately and does not reduce the score. Not statistical confidence.',
     source: 'portfolio.confidence.level / score / reasons',
   },
   {
     business: 'How likely · How ready · How costly',
-    model: 'Posterior scenario rate × materiality × event severity',
+    model: 'Posterior scenario rate × materiality × per-event loss magnitude',
     formula:
-      'Shared posterior draws supply attack frequency, material-loss probability and severity. Annual material-event counts are Poisson; each event severity is sampled from the positive severity distribution.',
-    source: 'QkPosteriorEngine: scenario event rate × materiality × per-event severity',
+      'Shared posterior draws supply attack frequency and material-loss probability. Annual material-event counts are Poisson. Each event combines downtime cost (daily disruption-cost anchor × effective downtime duration), separately estimated response/recovery cost, and separately estimated secondary consequences when they occur. Reference-class severity quantiles are used for sensitivity only.',
+    source: 'QkPosteriorEngine: material-event rates and per-event downtime + response + secondary components',
   },
 ];
 
@@ -142,21 +155,22 @@ export const LIVE_DISCLOSURE: readonly DisclosureRow[] = [
     source: 'result.riskBand — socRiskEngine.ts',
   },
   {
-    business: 'Exposure €X → €Y with current controls',
-    model: 'Baseline exposure vs real-time exposure',
-    formula: 'real-time = baseline × SOC multiplier, where baseline is the scenario’s indicative annual exposure.',
-    source: 'result.baselineEal / result.realTimeEal',
+    business: 'Annual baseline €X → 30-day overlay €Y with current SOC inputs',
+    model: 'Annual baseline vs illustrative 30-day exposure overlay',
+    formula:
+      '30-day overlay = annual baseline × 30/365 × SOC multiplier. The 30/365 step is time proration, not a control effect.',
+    source: 'result.baselineEal / result.baselineShortHorizonExposure / result.realTimeEal',
   },
   {
     business: '(analyst) SOC multiplier',
-    model: 'Threat multiplier applied to the baseline',
+    model: 'Threat multiplier applied after the 30-day baseline proration',
     formula: 'clamp(1 + telemetry/100 × (4 × mitigation − 1), 0.20, 4.00).',
     source: 'result.socMultiplier',
   },
   {
     business: '(analyst) Telemetry score',
     model: 'Synthetic signal strength',
-    formula: 'min(100, IOC count × 12 × IOC confidence + stage score + (alert velocity − 1) × 10).',
+    formula: 'raw = IOC count × 12 × IOC confidence + stage score + (alert velocity − 1) × 10; telemetry = 100 × (1 − exp(−raw / 120)).',
     source: 'result.telemetryScore',
   },
   {
@@ -171,21 +185,23 @@ export const DECISION_DISCLOSURE: readonly DisclosureRow[] = [
   {
     business: 'For consideration / highest value',
     model: 'Portfolio selection',
-    formula: 'The non-dominated combination that satisfies your stated appetite and budget.',
+    formula:
+      'The lowest-cost evaluated combination that meets the indicative-exposure criterion and stated constraints. High-end-loss and exceedance criteria are evaluated separately but do not rank portfolios.',
     source: 'Decision Lab portfolio rule — server/decision engine',
   },
   {
     business: 'Reduces how often an attempt succeeds by X–Y%',
     model: 'Frequency treatment effect',
     formula:
-      'Scales the material-event rate and redraws the Poisson count from the same uniform (common random numbers).',
+      'Scales the material-event frequency component and re-evaluates the Poisson event count from the same uniform (common random numbers).',
     source: 'treatment.causalEffects.frequency',
   },
   {
     business: 'Reduces the size of a loss by X–Y%',
     model: 'Magnitude treatment effect',
-    formula: 'Scales each sampled event severity in the paired annual total.',
-    source: 'treatment.causalEffects.magnitude',
+    formula:
+      'Scales the declared primary-magnitude or secondary-magnitude component in the paired annual total; methodology 2.1 discloses frequency, primary magnitude, secondary probability and secondary magnitude separately.',
+    source: 'treatment.causalEffects component levers',
   },
   {
     business: 'Within / above appetite',

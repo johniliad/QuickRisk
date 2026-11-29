@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — deployment preflight.
+ * QuickRisk — deployment preflight.
  *
  * Usage:  php tools/preflight.php [--web-root=PATH] [--origin=https://HOST]
  *
@@ -64,7 +64,7 @@ function qk_preflight_warn(string $text): void
     echo '  WARN   ' . $text . "\n";
 }
 
-echo "FAIR QuickRisk deployment preflight\n";
+echo "QuickRisk deployment preflight\n";
 echo '  web root: ' . $qkWebRoot . "\n\n";
 
 // ---------------------------------------------------------------------------

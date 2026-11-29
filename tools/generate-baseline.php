@@ -34,6 +34,9 @@ $model = QkModel::load($config);
 
 $profile = [
     'QP1' => '50_250M',
+    // CAL-3.1: the reference class is selected by employee count, so the regression fixture must
+    // state it; omitting it selects the unknown class and would move every baseline number.
+    'QP9' => 'MEDIUM_50_249',
     'QP2' => 'HIGH',
     'QP3' => 'SIGNIFICANT',
     'QP4' => 'SIGNIFICANT',
@@ -41,6 +44,8 @@ $profile = [
     'QP6' => 'MODERATE',
     'QP7' => 'MODERATE',
     'QP8' => '100_500K',
+    'QP10' => '50_250K',
+    'QP11' => '50_250K',
 ];
 
 $scenarioAnswers = [];

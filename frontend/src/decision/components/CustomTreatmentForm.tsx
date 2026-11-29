@@ -77,8 +77,12 @@ export function CustomTreatmentForm({
   const [selectedScenarios, setSelectedScenarios] = useState<readonly string[]>(['S1']);
   const [frequencyEnabled, setFrequencyEnabled] = useState(false);
   const [magnitudeEnabled, setMagnitudeEnabled] = useState(true);
+  const [secondaryProbabilityEnabled, setSecondaryProbabilityEnabled] = useState(false);
+  const [secondaryMagnitudeEnabled, setSecondaryMagnitudeEnabled] = useState(false);
   const [frequency, setFrequency] = useState<EffectDraft>(DEFAULT_EFFECT);
   const [magnitude, setMagnitude] = useState<EffectDraft>(DEFAULT_EFFECT);
+  const [secondaryProbability, setSecondaryProbability] = useState<EffectDraft>(DEFAULT_EFFECT);
+  const [secondaryMagnitude, setSecondaryMagnitude] = useState<EffectDraft>(DEFAULT_EFFECT);
   const [delayDays, setDelayDays] = useState('0');
   const [initialCost, setInitialCost] = useState('0');
   const [annualOperatingCost, setAnnualOperatingCost] = useState('0');
@@ -95,8 +99,12 @@ export function CustomTreatmentForm({
     setSelectedScenarios(['S1']);
     setFrequencyEnabled(false);
     setMagnitudeEnabled(true);
+    setSecondaryProbabilityEnabled(false);
+    setSecondaryMagnitudeEnabled(false);
     setFrequency(DEFAULT_EFFECT);
     setMagnitude(DEFAULT_EFFECT);
+    setSecondaryProbability(DEFAULT_EFFECT);
+    setSecondaryMagnitude(DEFAULT_EFFECT);
     setDelayDays('0');
     setInitialCost('0');
     setAnnualOperatingCost('0');
@@ -117,8 +125,8 @@ export function CustomTreatmentForm({
       setError('Select at least one scenario this treatment applies to.');
       return;
     }
-    if (!frequencyEnabled && !magnitudeEnabled) {
-      setError('State whether the treatment affects event frequency, loss magnitude or both.');
+    if (!frequencyEnabled && !magnitudeEnabled && !secondaryProbabilityEnabled && !secondaryMagnitudeEnabled) {
+      setError('State at least one component the treatment affects: frequency, primary magnitude, secondary probability or secondary magnitude.');
       return;
     }
 
@@ -138,7 +146,13 @@ export function CustomTreatmentForm({
         applicableScenarios: [...selectedScenarios],
         causalEffects: {
           frequency: frequencyEnabled ? parseEffect(frequency, 'The frequency effect') : null,
-          magnitude: magnitudeEnabled ? parseEffect(magnitude, 'The magnitude effect') : null,
+          magnitude: magnitudeEnabled ? parseEffect(magnitude, 'The primary magnitude effect') : null,
+          secondaryProbability: secondaryProbabilityEnabled
+            ? parseEffect(secondaryProbability, 'The secondary probability effect')
+            : null,
+          secondaryMagnitude: secondaryMagnitudeEnabled
+            ? parseEffect(secondaryMagnitude, 'The secondary magnitude effect')
+            : null,
         },
         implementationDelayDays: parsedDelay,
         initialCost: parseAmount(initialCost, 'The implementation cost'),
@@ -346,7 +360,7 @@ export function CustomTreatmentForm({
           frequency,
           setFrequency,
           'custom-frequency',
-          'Affects how often the event happens',
+          'Affects how often material loss events occur',
           'Enter shares between 0 and 0.95. The server draws one value from this range for the simulation.',
         )}
         {effectFields(
@@ -355,8 +369,26 @@ export function CustomTreatmentForm({
           magnitude,
           setMagnitude,
           'custom-magnitude',
-          'Affects how much each event costs',
+          'Affects primary operational cost per event',
           'Enter shares between 0 and 0.95. This is an assumption, not a measured outcome.',
+        )}
+        {effectFields(
+          secondaryProbabilityEnabled,
+          setSecondaryProbabilityEnabled,
+          secondaryProbability,
+          setSecondaryProbability,
+          'custom-secondary-probability',
+          'Affects the probability of secondary stakeholder or regulatory loss',
+          'Enter shares between 0 and 0.95. This changes whether the secondary component occurs, not its cost.',
+        )}
+        {effectFields(
+          secondaryMagnitudeEnabled,
+          setSecondaryMagnitudeEnabled,
+          secondaryMagnitude,
+          setSecondaryMagnitude,
+          'custom-secondary-magnitude',
+          'Affects secondary stakeholder or regulatory cost per event',
+          'Enter shares between 0 and 0.95. This changes the secondary loss amount only.',
         )}
       </div>
 

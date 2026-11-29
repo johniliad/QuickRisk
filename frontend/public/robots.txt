@@ -1,11 +1,13 @@
 User-agent: *
 Allow: /
 Disallow: /api/
+Disallow: /live/api/
 Disallow: /includes/
 Disallow: /errors/
 
-# No assessment data is ever stored by this application, so there is nothing
-# user-specific to exclude. Crawlers are welcome on the landing page and the
+# Questionnaire answers and results are zero-retention. QuickRisk Live and
+# Decision Lab store only explicitly saved anonymous snapshots; shared pages
+# carry noindex metadata. Crawlers are welcome on the landing page and the
 # methodology page.
 
 Sitemap: https://quickrisk.iliadis.net/sitemap.xml

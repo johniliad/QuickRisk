@@ -73,7 +73,7 @@ export function Footer() {
             Model {version.modelId} · schema {version.schemaVersion} · calibration{' '}
             {version.calibrationVersion} · application {version.applicationVersion} · disclaimer{' '}
             {version.disclaimerVersion} · questionnaire retention mode: {version.retentionMode} · {version.defaultIterations}{' '}
-            iterations per scenario.
+            joint simulated years.
           </p>
         </div>
       </div>

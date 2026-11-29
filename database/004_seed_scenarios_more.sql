@@ -1,4 +1,4 @@
--- FAIR QuickRisk Live — additional demonstration scenarios (migration 004)
+-- QuickRisk Live — additional demonstration scenarios (migration 004)
 --
 -- Same shape and rules as migration 003: deterministic states only, no stored scores.
 

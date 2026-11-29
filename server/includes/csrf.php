@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — stateless request-origin protection.
+ * QuickRisk — stateless request-origin protection.
  *
  * There is no session, no cookie and no authentication for the assessment, so
  * there is no ambient authority for an attacker to abuse. The residual risk is a

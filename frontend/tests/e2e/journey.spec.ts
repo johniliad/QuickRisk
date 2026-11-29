@@ -142,7 +142,7 @@ test('the landing page states the three-step journey before the first click', as
   for (const title of ['Assess', 'Results', 'Explore']) {
     await expect(page.getByRole('heading', { name: title, exact: true, level: 3 })).toBeVisible();
   }
-  await expect(page.getByText(/18 questions in total/)).toBeVisible();
+  await expect(page.getByText(/18 required questions, plus up to 3 optional cost questions/)).toBeVisible();
 
   // Step three is drawn as a fork, not a bullet list, so the first screen already says that
   // Live and Decision Lab are siblings rather than consecutive screens.

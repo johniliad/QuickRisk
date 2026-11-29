@@ -152,7 +152,7 @@ export function TimelinePanel({
                   <TableHeaderCell>Event</TableHeaderCell>
                   <TableHeaderCell>Risk</TableHeaderCell>
                   <TableHeaderCell>Multiplier</TableHeaderCell>
-                  <TableHeaderCell>Real-Time EAL</TableHeaderCell>
+                  <TableHeaderCell>Exposure overlay</TableHeaderCell>
                   <TableHeaderCell>Actions</TableHeaderCell>
                 </TableRow>
               </TableHead>
@@ -166,7 +166,12 @@ export function TimelinePanel({
                       {entry.result.realTimeRisk} — {entry.result.riskBand}
                     </TableCell>
                     <TableCell>{entry.result.socMultiplier.toFixed(2)}x</TableCell>
-                    <TableCell>{formatMoney(entry.result.realTimeEal, symbol)}</TableCell>
+                    <TableCell>
+                      {formatMoney(entry.result.realTimeEal, symbol)}
+                      <span className="block text-micro text-muted">
+                        {entry.result.methodologyVersion === '1.0' ? 'legacy annual overlay' : '30-day overlay'}
+                      </span>
+                    </TableCell>
                     <TableCell>
                       <div className="flex gap-1">
                         <Button size="sm" variant="ghost" onClick={() => onLoadState(entry.state)}>

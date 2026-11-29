@@ -44,7 +44,7 @@ return [
 
             assertContains('<!doctype html>', $html, $label . 'doctype');
             assertContains('<html lang="en">', $html, $label . 'language');
-            assertContains('<title>' . $expected['title'] . ' | FAIR QuickRisk</title>', $html, $label . 'title');
+            assertContains('<title>' . $expected['title'] . ' | QuickRisk</title>', $html, $label . 'title');
             assertSame(1, substr_count($html, '<h1>'), $label . 'exactly one h1');
             assertContains('<h1>' . $expected['heading'] . '</h1>', $html, $label . 'heading');
             assertContains('Error ' . $code . ' · ', $html, $label . 'status badge');
@@ -53,7 +53,7 @@ return [
 
             // The masthead, word for word, as on the holding page and in the app.
             assertContains('class="brand-mark" aria-hidden="true">QR<', $html, $label . 'brand mark');
-            assertContains('FAIR <span class="brand-accent">QuickRisk</span>', $html, $label . 'brand name');
+            assertContains('Quick<span class="brand-accent">Risk</span>', $html, $label . 'brand name');
             assertContains('Rapid quantitative cyber-risk estimation', $html, $label . 'tagline');
             assertContains('href="https://www.iliadis.net/">iliadis.net</a>', $html, $label . 'masthead link');
 

@@ -107,7 +107,7 @@ return [
             }
             assertSame(basename($file), 'logging.php', 'error_log must only be called from logging.php');
             assertContains(
-                "error_log('FAIR QuickRisk event: ' . \$code)",
+                "error_log('QuickRisk event: ' . \$code)",
                 $contents,
                 'The logger must interpolate nothing but the validated event code'
             );
@@ -194,18 +194,44 @@ return [
         assertFalse($first['meta']['seedPersisted'], 'No seed may be persisted between requests');
         assertSame('zero-retention', $first['meta']['retentionMode'], 'The retention mode must be declared in every response');
 
-        // Two identical requests through the real handler, each with a freshly generated
-        // in-memory seed, must not be served from a cached result.
+        // Two identical requests through the real handler now intentionally derive the same
+        // input-bound seed. Equality is the deterministic replay contract, not evidence of caching;
+        // the source scans above remain the zero-retention control because a deterministic pure
+        // calculation is mathematically indistinguishable from a correctly keyed cache.
         $third = qk_handle_calculation(qk_config(), qk_test_payload(qk_test_profile()), 5000, null);
         $fourth = qk_handle_calculation(qk_config(), qk_test_payload(qk_test_profile()), 5000, null);
-        assertTrue(
-            (float) $third['portfolio']['expectedAnnualLoss'] !== (float) $fourth['portfolio']['expectedAnnualLoss'],
-            'A live calculation must not be served from a cached result'
+        assertSame(
+            (int) $third['meta']['simulationSeed'],
+            (int) $fourth['meta']['simulationSeed'],
+            'Identical live input must derive the same deterministic seed'
+        );
+        assertSame(
+            (float) $third['portfolio']['expectedAnnualLoss'],
+            (float) $fourth['portfolio']['expectedAnnualLoss'],
+            'Identical live input must reproduce the exact headline mean'
+        );
+        assertSame(
+            (string) $third['meta']['replayDigestExact'],
+            (string) $fourth['meta']['replayDigestExact'],
+            'Identical live input must reproduce the exact replay digest'
         );
         assertTrue($third['meta']['seedDisclosed'], 'The disposable run seed must be disclosed for replay');
-        assertTrue(
-            (int) $third['meta']['simulationSeed'] !== (int) $fourth['meta']['simulationSeed'],
-            'A new in-memory seed must be generated per request'
+        assertFalse($third['meta']['seedPersisted'], 'The deterministic seed must remain transient');
+
+        // Explicitly different replay seeds must still control the Monte Carlo stream. That check
+        // demonstrates that the calculation path is sensitive to the seed rather than returning a
+        // fixed stored result, while the exact headline mean remains seed-independent.
+        $fifth = qk_handle_calculation(qk_config(), qk_test_payload(qk_test_profile()), 5000, 12345);
+        $sixth = qk_handle_calculation(qk_config(), qk_test_payload(qk_test_profile()), 5000, 12346);
+        assertSame(
+            (float) $fifth['portfolio']['expectedAnnualLoss'],
+            (float) $sixth['portfolio']['expectedAnnualLoss'],
+            'The exact headline mean must be independent of the explicit Monte Carlo seed'
+        );
+        assertNotSame(
+            (float) $fifth['portfolio']['simulatedAnnualLossMean'],
+            (float) $sixth['portfolio']['simulatedAnnualLossMean'],
+            'Different explicit seeds must produce different raw Monte Carlo sample means'
         );
     },
 ];

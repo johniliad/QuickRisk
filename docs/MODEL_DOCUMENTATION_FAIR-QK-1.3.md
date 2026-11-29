@@ -1,4 +1,4 @@
-# FAIR QuickRisk — Model documentation and calibration review
+# QuickRisk — Model documentation and calibration review
 
 > **Historical reference.** This document describes the superseded `FAIR-QK-1.3` release. The
 > active model is `FAIR-QK-2.0`; see [`MODEL_DOCUMENTATION_FAIR-QK-2.0.md`](MODEL_DOCUMENTATION_FAIR-QK-2.0.md).
@@ -11,8 +11,8 @@
 **Normative source:** `requirements/FAIR_QuickRisk_REQUIREMENTS_v2.md`
 
 > **Read this first.** Every value in this document is an **application assumption or
-> heuristic**, not a universally authoritative FAIR constant. The model is a simplified,
-> FAIR-informed rapid-estimation model. It is not a full FAIR analysis and it is not
+> heuristic**, not a universally authoritative FAIR constant. The model is a simplified
+> rapid-estimation model inspired by FAIR. It is not a full FAIR analysis and it is not
 > endorsed by the FAIR Institute or by any other organisation.
 >
 > **Version 1.2.0 corrected defects found by an independent quantitative audit. Version 1.3.0 carries those corrections unchanged: it changes only the release identity (database and account name, disclaimer version) and adds the Decision Lab treatment layer.**

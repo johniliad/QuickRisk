@@ -6,11 +6,48 @@
   "role": "prevalence holdout only; cost definitions are not comparable with the 2025/2026 perceived-total-cost definition",
   "prevalence": {
     "classes": [
-      { "sizeClass": "micro", "estimate": 0.35 },
-      { "sizeClass": "small", "estimate": 0.42 },
-      { "sizeClass": "medium", "estimate": 0.67 },
-      { "sizeClass": "large", "estimate": 0.74 },
-      { "sizeClass": "unknown", "estimate": 0.43 }
+      {
+        "sizeClass": "micro",
+        "estimate": 0.35
+      },
+      {
+        "sizeClass": "small",
+        "estimate": 0.42
+      },
+      {
+        "sizeClass": "medium",
+        "estimate": 0.67
+      },
+      {
+        "sizeClass": "large",
+        "estimate": 0.74
+      },
+      {
+        "sizeClass": "unknown",
+        "estimate": 0.43
+      }
     ]
+  },
+  "evidenceMetadata": {
+    "schemaVersion": "EM-1.0",
+    "samplingUnit": "organisation",
+    "conditioningPopulation": "UK businesses in the prior survey wave",
+    "weighting": "survey-weighted by business size, sector and region",
+    "detectionBasis": "respondent-identified breach or attack in previous 12 months",
+    "employeeBandDefinition": "prior-wave survey employee-size bands mapped approximately to QuickRisk classes",
+    "observationWindow": "12 months preceding the 2024/2025 survey fieldwork",
+    "currency": "not used for activation in this source",
+    "sourceLocators": [
+      {
+        "use": "prevalence holdout",
+        "locator": "Cyber Security Breaches Survey 2025 prevalence estimates by size",
+        "machineReadable": false
+      }
+    ],
+    "transportabilityLimitations": [
+      "different survey wave and cost wording",
+      "used only as a temporal prevalence holdout"
+    ],
+    "effectMeasurementBasis": "not a treatment-effect source"
   }
 }

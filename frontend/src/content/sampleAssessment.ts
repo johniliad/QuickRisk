@@ -1,7 +1,7 @@
 /**
  * The 60-second sample.
  *
- * The sample exists so a visitor can see a dashboard without answering eighteen questions.
+ * The sample exists so a visitor can see a dashboard without answering the questionnaire.
  * It is not fabricated output: it is a complete, valid set of answers, so the same server
  * calculation that produces a real result produces the sample. Every answer is the middle
  * option of the question's own option set — lower-middle where an option set has an even

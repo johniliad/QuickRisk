@@ -99,7 +99,10 @@ export function JourneyMap() {
   const setView = useAssessmentStore((state) => state.setView);
   const results = useAssessmentStore((state) => state.results);
 
-  const questionCount = publicModel.profileQuestions.length + publicModel.scenarios.length * 2;
+  const requiredQuestionCount =
+    publicModel.profileQuestions.filter((question) => question.required).length +
+    publicModel.scenarios.length * 2;
+  const optionalQuestionCount = publicModel.profileQuestions.filter((question) => !question.required).length;
 
   return (
     <section aria-labelledby="journey-heading" className="mt-10 grid gap-4">
@@ -142,8 +145,8 @@ export function JourneyMap() {
                   <p className="m-0 text-muted">{step.summary}</p>
                   {step.key === 'assess' ? (
                     <p className="m-0 text-micro text-muted">
-                      {questionCount} questions in total. One decision at a time, with Unknown always
-                      available.
+                      {requiredQuestionCount} required questions, plus up to {optionalQuestionCount} optional
+                      cost questions. One decision at a time, with Unknown always available.
                     </p>
                   ) : (
                     <p className="m-0 text-micro font-semibold text-muted">{step.availability}</p>

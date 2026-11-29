@@ -264,6 +264,41 @@ return [
         );
     },
 
+    'corrections: predictive width is disclosed beside the confidence score, not deducted from it' => function (): void {
+        // A volatile risk is a property of the exposure, not evidence of poor answers, so the width
+        // band must be reported without lowering the input-confidence score (audit P2-2).
+        $response = qk_test_calculate(qk_test_payload(qk_test_profile()));
+
+        foreach ($response['scenarios'] as $scenario) {
+            $confidence = (array) $scenario['confidence'];
+            $width = (array) ($confidence['distributionWidth'] ?? []);
+
+            assertFalse(
+                (bool) ($width['affectsScore'] ?? true),
+                'Distribution width must not affect the input-confidence score'
+            );
+            assertTrue(
+                isset($width['band'], $width['coefficientOfVariation']),
+                'The width disclosure must report its band and coefficient of variation'
+            );
+            assertTrue(
+                in_array((string) $width['band'], ['contained', 'wide', 'veryWide'], true),
+                'The width band must be one of the documented values'
+            );
+        }
+
+        $overallWidth = (array) ($response['portfolio']['confidence']['distributionWidth'] ?? []);
+        assertSame(
+            'not-applicable',
+            (string) ($overallWidth['band'] ?? ''),
+            'The overall score must state that width is reported per scenario'
+        );
+        assertFalse(
+            (bool) ($overallWidth['affectsScore'] ?? true),
+            'The overall score must state that width does not affect it'
+        );
+    },
+
     'corrections: the response carries a one-at-a-time sensitivity analysis' => function (): void {
         $model = qk_test_model();
         $response = qk_test_calculate(qk_test_payload(qk_test_profile()));
@@ -273,7 +308,7 @@ return [
 
         assertTrue($factors !== [], 'A sensitivity analysis must be reported');
         assertSame(
-            'posterior-draw-expected-value',
+            'weighted-posterior-expected-value',
             (string) $sensitivity['baselineMethod'],
             'The baseline method must be declared'
         );
@@ -438,8 +473,13 @@ return [
         assertRelativeClose(
             $knownPortfolio,
             $unknownPortfolio,
-            0.02,
-            'Unknown scenario answers must not inflate the unchanged-reference posterior'
+            // CAL-2.4: An Unknown likelihood answer widens the scenario rate dispersion in log
+            // space (unknownLikelihoodDispersionMultiplier = 2.0), which increases the expected
+            // loss because the lognormal distribution has a heavier tail. The tolerance is set
+            // to 20% to account for this intentional widening while still catching a real
+            // uplift (CAL-1.0 raised the centre about 5x).
+            0.20,
+            'Unknown scenario answers must not inflate the unchanged-reference posterior beyond the documented widening'
         );
 
         $allUnknownProfile = array_fill_keys($model->manifest()['profileQuestionOrder'], $model->unknownCode());

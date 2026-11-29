@@ -69,7 +69,10 @@ describe('data-lifecycle statements', () => {
 
     expect(storage).toContain('browser tab');
     expect(storage).toContain('memory');
+    expect(storage).toContain('for each calculation');
+    expect(storage).not.toContain('sent once');
     expect(lifetime).toContain('refresh');
+    expect(lifetime).toContain('no answer or result');
     expect(outputs).toContain('printable report');
     expect(outputs).not.toContain('share link');
   });
@@ -111,6 +114,8 @@ describe('data-lifecycle statements', () => {
 
   it('warns that answers and results are discarded on refresh', () => {
     expect(ASSESSMENT_MEMORY_BANNER.toLowerCase()).toContain('refreshing');
+    expect(ASSESSMENT_MEMORY_BANNER.toLowerCase()).toContain('no assessment content is saved');
+    expect(ASSESSMENT_MEMORY_BANNER.toLowerCase()).not.toContain('sent to the server once');
     expect(RESULTS_MEMORY_NOTE.toLowerCase()).toContain('refreshing');
   });
 
@@ -130,7 +135,7 @@ describe('expected-annual-loss provenance', () => {
     iterations: 5000,
     scenarioCount: 5,
     modelId: 'FAIR-QK-2.0',
-    modelVersion: '2.0.0',
+    modelVersion: '2.4.0',
   };
 
   it('names the iteration count and joint annual totals for the portfolio figure', () => {
@@ -139,9 +144,11 @@ describe('expected-annual-loss provenance', () => {
     expect(provenance.label).toBe('Portfolio indicative annual exposure');
     expect(provenance.source).toContain('Joint annual totals from 5 scenarios');
     expect(provenance.source).toContain('FAIR-QK-2.0');
-    expect(provenance.method).toContain('Poisson material-event counts');
+    expect(provenance.method).toContain('integrated exactly over the evidence-weighted posterior particles');
     expect(provenance.independentOf.join(' ')).toContain('Live uses one scenario');
-    expect(provenance.independentOf.join(' ')).toContain('posterior-predictive');
+    expect(provenance.independentOf.join(' ')).toContain('exact posterior-predictive expectation');
+    expect(provenance.independentOf.join(' ')).toContain('percentiles and numerical check');
+    expect(provenance.independentOf.join(' ')).not.toContain('estimate across 5,000 simulated years');
   });
 
   it('distinguishes a single scenario figure from the portfolio sum', () => {
@@ -165,6 +172,9 @@ describe('expected-annual-loss provenance', () => {
     expect(provenance.source).toContain('Copied unchanged from the results page');
     expect(provenance.source).toContain('€216,313');
     expect(provenance.method).toContain('does not recalculate this number');
+    expect(provenance.method).toContain('exact weighted-particle scenario expectation');
+    expect(provenance.method).toContain('percentiles and numerical check');
+    expect(provenance.method).not.toContain('computed from 5,000 simulated years');
     expect(provenance.independentOf.join(' ')).toContain('never sent to Decision Lab');
   });
 
@@ -181,16 +191,23 @@ describe('expected-annual-loss provenance', () => {
     expect(provenance.method).not.toContain('simulated years on the results page');
   });
 
-  it('shows the Live overlay as a browser-side multiplier on the baseline', () => {
+  it('shows the Live overlay as a prorated 30-day calculation, not an annual result', () => {
     const provenance = liveOverlayEalProvenance({
       socMultiplier: 1.5,
-      baselineEal: 2000,
-      realTimeEal: 3000,
+      baselineEal: 36_500,
+      baselineShortHorizonExposure: 3_000,
+      realTimeEal: 4_500,
+      shortHorizonDays: 30,
       currencySymbol: '€',
     });
 
-    expect(provenance.source).toContain('× SOC multiplier 1.50x');
-    expect(provenance.source).toContain('€3,000');
+    expect(provenance.label).toContain('30-day');
+    expect(provenance.source).toContain('€36,500 × 30/365 = €3,000');
+    expect(provenance.source).toContain('€3,000 × SOC multiplier 1.50x = €4,500');
+    expect(provenance.source).toContain('30-day overlay');
+    expect(provenance.source).not.toContain('per year');
+    expect(provenance.method).toContain('prorates the annual baseline');
+    expect(provenance.method).toContain('not a reduction caused by controls');
     expect(provenance.method).toContain('No new Monte Carlo run');
     expect(provenance.independentOf.join(' ')).toContain('does not change the results page');
   });
@@ -201,7 +218,6 @@ describe('expected-annual-loss provenance', () => {
       simulationSeed: 20261029,
       quickriskModelId: 'FAIR-QK-1.3',
       quickriskModelVersion: '1.3.0',
-      questionCount: 18,
       baselineCarriedFromResults: true,
       resultsPortfolioEal: 216312.73,
     });
@@ -210,7 +226,7 @@ describe('expected-annual-loss provenance', () => {
     expect(provenance.method).toContain('seed 20261029');
     expect(provenance.method).toContain('5,000 simulated years');
     expect(provenance.method).toContain('results page estimate replayed');
-    expect(provenance.method).toContain('Monte Carlo sampling noise');
+    expect(provenance.method).toContain('same seed and iterations');
     expect(provenance.independentOf.join(' ')).toContain('does not read QuickRisk Live');
     expect(provenance.independentOf.join(' ')).toContain('not a differently seeded re-estimate');
   });
@@ -221,15 +237,14 @@ describe('expected-annual-loss provenance', () => {
       simulationSeed: 20261029,
       quickriskModelId: 'FAIR-QK-1.3',
       quickriskModelVersion: '1.3.0',
-      questionCount: 18,
       baselineCarriedFromResults: false,
       resultsPortfolioEal: 216312.73,
     });
 
-    expect(provenance.source).toContain('so your answers changed after the results were calculated');
+    expect(provenance.source).toContain('so the answers or calculation identity changed after the results were calculated');
     expect(provenance.source).toContain('€216k');
     expect(provenance.method).toContain('seed 20261029');
-    expect(provenance.method).toContain('too large to be sampling noise');
+    expect(provenance.method).toContain('rather than a different random draw');
     expect(provenance.independentOf.join(' ')).toContain('Recalculate the assessment');
   });
 
@@ -239,10 +254,9 @@ describe('expected-annual-loss provenance', () => {
       simulationSeed: 20261029,
       quickriskModelId: 'FAIR-QK-1.3',
       quickriskModelVersion: '1.3.0',
-      questionCount: 18,
     });
 
-    expect(provenance.source).toContain('using the same published assessment seed 20261029');
+    expect(provenance.source).toContain('using the same disclosed assessment seed 20261029');
     expect(provenance.source).not.toContain('Carried from the results page');
     expect(provenance.method).toContain('5,000 simulated years');
   });

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * FAIR QuickRisk — verify the security headers of a running deployment.
+ * QuickRisk — verify the security headers of a running deployment.
  *
  * Usage:
  *   node tools/verify-live-headers.mjs
@@ -44,6 +44,81 @@ const REQUIRED_CSP_DIRECTIVES = [
 
 const MIN_HSTS_SECONDS = 15552000; // 180 days; the origin policy states one year.
 
+/**
+ * Returns the raw markup of every start tag with the given names, by scanning once.
+ *
+ * A regular expression such as /<(?:script|link)\b[^>]*>/ is not a correct way to read markup: it
+ * stops at the first '>' anywhere inside the tag, so an attribute value that contains '>' (a data
+ * URI, a query string) truncates the match and a tagged resource can be missed. CodeQL reports that
+ * pattern class as "Bad HTML filtering regexp" (js/bad-html-filtering-regexp). The scanner skips
+ * comments, doctypes, processing instructions and end tags, and honours both quote styles while
+ * looking for the closing '>'.
+ *
+ * This is deliberately a second, independent implementation of the scanner in
+ * frontend/vite.config.ts: the verifier's value is that it reads the served bytes rather than
+ * reusing the build's assumptions.
+ *
+ * @param {string} html
+ * @param {readonly string[]} names
+ * @returns {string[]}
+ */
+function findStartTagMarkup(html, names) {
+  const wanted = new Set(names);
+  const tags = [];
+  const isNameCharacter = (character) => /[A-Za-z0-9:-]/.test(character);
+  let index = 0;
+
+  while (index < html.length) {
+    const open = html.indexOf('<', index);
+    if (open === -1) {
+      break;
+    }
+    if (html.startsWith('<!--', open)) {
+      const close = html.indexOf('-->', open + 4);
+      index = close === -1 ? html.length : close + 3;
+      continue;
+    }
+    if (html.startsWith('<!', open) || html.startsWith('<?', open) || html.startsWith('</', open)) {
+      const close = html.indexOf('>', open + 2);
+      index = close === -1 ? html.length : close + 1;
+      continue;
+    }
+
+    let cursor = open + 1;
+    while (cursor < html.length && isNameCharacter(html.charAt(cursor))) {
+      cursor += 1;
+    }
+    const name = html.slice(open + 1, cursor).toLowerCase();
+
+    let quote = null;
+    let scan = cursor;
+    while (scan < html.length) {
+      const character = html.charAt(scan);
+      if (quote === null) {
+        if (character === '>') {
+          break;
+        }
+        if (character === '"' || character === "'") {
+          quote = character;
+        }
+      } else if (character === quote) {
+        quote = null;
+      }
+      scan += 1;
+    }
+    if (scan >= html.length) {
+      break;
+    }
+
+    if (wanted.has(name)) {
+      tags.push(html.slice(open, scan + 1));
+    }
+    index = scan + 1;
+  }
+
+  return tags;
+}
+
 const options = { url: 'https://quickrisk.iliadis.net/', checkCookie: false };
 
 for (let index = 2; index < process.argv.length; index += 1) {
@@ -85,7 +160,7 @@ const cspOf = (headers) => (headers.get('content-security-policy') || '').trim()
 async function main() {
   const base = new URL(options.url);
   const origin = base.origin;
-  console.log('FAIR QuickRisk — live security headers');
+  console.log('QuickRisk — live security headers');
   console.log('  ' + base.toString() + '\n');
 
   const home = await request(base.toString());
@@ -170,7 +245,7 @@ async function main() {
     "the error document is served, not Apache's bare \"Additionally, a 403 Forbidden\" page"
   );
   const branded =
-    /class="brand-mark"/.test(missingBody) || /FAIR <span class="brand-accent">QuickRisk<\/span>/.test(missingBody);
+    /class="brand-mark"/.test(missingBody) || /Quick<span class="brand-accent">Risk<\/span>/.test(missingBody);
   if (missingResponse.status === 404) {
     check(branded, 'a missing page answers with the branded 404 document');
     check(/This page does not exist/.test(missingBody), 'the branded 404 document explains the missing page');
@@ -184,7 +259,7 @@ async function main() {
   // ---- Subresource Integrity ----------------------------------------------------------
   const page = await request(base.toString());
   const html = await page.text();
-  const tags = html.match(/<(?:script|link)\b[^>]*>/gi) || [];
+  const tags = findStartTagMarkup(html, ['script', 'link']);
   let external = 0;
   for (const tag of tags) {
     const reference = /\b(?:src|href)\s*=\s*"([^"]+)"/i.exec(tag);

@@ -77,11 +77,19 @@ export function modeledEffect(treatment: TreatmentDefinition): string {
   const parts: string[] = [];
   if (treatment.causalEffects.frequency !== null) {
     const effect = treatment.causalEffects.frequency;
-    parts.push(`event frequency ${percent(effect.min)}–${percent(effect.max)}`);
+    parts.push(`material loss-event frequency ${percent(effect.min)}–${percent(effect.max)}`);
   }
-  if (treatment.causalEffects.magnitude !== null) {
-    const effect = treatment.causalEffects.magnitude;
-    parts.push(`loss magnitude ${percent(effect.min)}–${percent(effect.max)}`);
+  const primaryEffect = treatment.causalEffects.magnitude ?? treatment.causalEffects.primaryMagnitude ?? null;
+  if (primaryEffect !== null) {
+    parts.push(`primary operational loss magnitude ${percent(primaryEffect.min)}–${percent(primaryEffect.max)}`);
+  }
+  if (treatment.causalEffects.secondaryProbability != null) {
+    const effect = treatment.causalEffects.secondaryProbability;
+    parts.push(`secondary-loss probability ${percent(effect.min)}–${percent(effect.max)}`);
+  }
+  if (treatment.causalEffects.secondaryMagnitude != null) {
+    const effect = treatment.causalEffects.secondaryMagnitude;
+    parts.push(`secondary-loss magnitude ${percent(effect.min)}–${percent(effect.max)}`);
   }
 
   return parts.length === 0 ? 'No modelled effect stated' : parts.join('; ');
@@ -157,7 +165,7 @@ const pageFourNarrative = (
     const qualification =
       status === 'within'
         ? 'It also satisfies every configured appetite criterion in the exact comparison.'
-        : 'The exact comparison remains above the full configured appetite on at least one joint-distribution criterion; those criteria do not determine the portfolio recommendation.';
+        : 'The exact comparison remains above the full configured appetite on at least one high-end or exceedance criterion; those joint-tail criteria do not determine the portfolio recommendation.';
     return (
       `The recommended portfolio is the lowest-cost evaluated combination that meets the indicative ` +
       `exposure criterion and the stated constraints. ${qualification}`
@@ -395,7 +403,7 @@ export function buildBoardReport(input: BoardModelInput): BoardReportModel {
       'Treatment effectiveness is an assumption, not a measured outcome. Evidence quality is stated for ' +
         'every candidate and does not change the numbers.',
       'The modeled reduction is not a guaranteed saving: QuickRisk quantifies risk exposure, not cash flow.',
-      'Correlation between scenarios, model-form uncertainty and calibration uncertainty are not represented.',
+      'Empirically estimated scenario correlation, model-form uncertainty and calibration transportability uncertainty are not represented; joint totals use the documented shared-posterior structural dependence model.',
       'Synthetic or user-defined assumptions are labeled as such wherever they are used.',
       ...(input.clampWarning === true
         ? [

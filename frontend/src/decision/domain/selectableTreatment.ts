@@ -39,6 +39,17 @@ export function customDefinitionInput(definition: TreatmentDefinition): CustomTr
     causalEffects: {
       frequency: definition.causalEffects.frequency,
       magnitude: definition.causalEffects.magnitude,
+      // Optional component levers are omitted when absent so a legacy user-defined treatment keeps
+      // byte-for-byte the same validated definition and therefore the same content-derived identity.
+      ...(definition.causalEffects.primaryMagnitude == null
+        ? {}
+        : { primaryMagnitude: definition.causalEffects.primaryMagnitude }),
+      ...(definition.causalEffects.secondaryProbability == null
+        ? {}
+        : { secondaryProbability: definition.causalEffects.secondaryProbability }),
+      ...(definition.causalEffects.secondaryMagnitude == null
+        ? {}
+        : { secondaryMagnitude: definition.causalEffects.secondaryMagnitude }),
     },
     implementationDelayDays: definition.implementationDelayDays,
     initialCost: definition.initialCost.amount,

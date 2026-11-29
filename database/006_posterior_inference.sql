@@ -1,4 +1,4 @@
--- FAIR QuickRisk 2.0 — Decision Lab methodology identity.
+-- QuickRisk 2.0 — Decision Lab methodology identity.
 -- Existing 1.0 records remain readable; no assessment, evidence or posterior data is stored.
 
 INSERT INTO decision_methodology_versions (version, description, enabled, created_at)

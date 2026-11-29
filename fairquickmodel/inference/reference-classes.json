@@ -2,8 +2,8 @@
   "schemaVersion": "1.0.0",
   "classes": {
     "micro": {
-      "qp1Codes": [
-        "LT10M"
+      "qp9Codes": [
+        "MICRO_1_9"
       ],
       "prevalence": {
         "alpha": 34.1,
@@ -28,6 +28,7 @@
         "median": 253.85450438456675,
         "mean": 3136.243805268351,
         "sourceCurrency": "GBP",
+        "fxToEur": 1.1671442611062,
         "classification": "externally-evidenced quantiles; fitted lognormal",
         "squaredLogError": 0.016780794949717907,
         "fittedQuantiles": [
@@ -62,8 +63,8 @@
       }
     },
     "small": {
-      "qp1Codes": [
-        "10_50M"
+      "qp9Codes": [
+        "SMALL_10_49"
       ],
       "prevalence": {
         "alpha": 37.300000000000004,
@@ -88,6 +89,7 @@
         "median": 253.85450438456675,
         "mean": 3136.243805268351,
         "sourceCurrency": "GBP",
+        "fxToEur": 1.1671442611062,
         "classification": "externally-evidenced quantiles; fitted lognormal",
         "squaredLogError": 0.016780794949717907,
         "fittedQuantiles": [
@@ -122,8 +124,8 @@
       }
     },
     "medium": {
-      "qp1Codes": [
-        "50_250M"
+      "qp9Codes": [
+        "MEDIUM_50_249"
       ],
       "prevalence": {
         "alpha": 48.6,
@@ -148,6 +150,7 @@
         "median": 449.39264498012705,
         "mean": 8354.21984212766,
         "sourceCurrency": "GBP",
+        "fxToEur": 1.1671442611062,
         "classification": "externally-evidenced quantiles; fitted lognormal",
         "squaredLogError": 0.3045422516956889,
         "fittedQuantiles": [
@@ -182,8 +185,8 @@
       }
     },
     "large": {
-      "qp1Codes": [
-        "250M_1B"
+      "qp9Codes": [
+        "LARGE_250_999"
       ],
       "prevalence": {
         "alpha": 28.099999999999998,
@@ -208,6 +211,7 @@
         "median": 449.39264498012705,
         "mean": 8354.21984212766,
         "sourceCurrency": "GBP",
+        "fxToEur": 1.1671442611062,
         "classification": "externally-evidenced quantiles; fitted lognormal",
         "squaredLogError": 0.3045422516956889,
         "fittedQuantiles": [
@@ -242,8 +246,8 @@
       }
     },
     "large_enterprise": {
-      "qp1Codes": [
-        "GT1B"
+      "qp9Codes": [
+        "VERY_LARGE_1000_PLUS"
       ],
       "prevalence": {
         "alpha": 28.099999999999998,
@@ -269,6 +273,7 @@
         "mean": 3929262.483140292,
         "sourceCurrency": "USD",
         "sourceMean": 4440000.0,
+        "fxToEur": 0.8849690277343,
         "classification": "externally-evidenced mean; weak-prior shape"
       },
       "severityMeanLogOffset": 0.0,
@@ -280,7 +285,7 @@
       }
     },
     "unknown": {
-      "qp1Codes": [
+      "qp9Codes": [
         "UNKNOWN"
       ],
       "prevalence": {
@@ -306,6 +311,7 @@
         "median": 258.21860013453175,
         "mean": 3867.410376901756,
         "sourceCurrency": "GBP",
+        "fxToEur": 1.1671442611062,
         "classification": "externally-evidenced quantiles; fitted lognormal",
         "squaredLogError": 0.0299739002562219,
         "fittedQuantiles": [
@@ -360,16 +366,17 @@
   "scenarioFrequencyLogSigma": 0.3,
   "scenarioSeverityLogSigma": 0.25,
   "scenarioMaterialityLogitSigma": 0.3,
+  "scenarioSecondaryLogitSigma": 0.35,
   "questionnaireModel": {
     "classification": "elicitation-assumption; sensitivity-required",
     "frequencyLogSigma": 0.45,
     "impactLogSigma": 0.35,
     "frequencyFactors": {
-      "VERY_UNLIKELY": 0.1,
-      "UNLIKELY": 0.3,
+      "VERY_UNLIKELY": 0.099979,
+      "UNLIKELY": 0.299938,
       "POSSIBLE": 1.0,
-      "LIKELY": 3.0,
-      "VERY_LIKELY": 10.0,
+      "LIKELY": 2.499688,
+      "VERY_LIKELY": 5.999584,
       "UNKNOWN": 1.0
     },
     "impactFactors": {
@@ -409,14 +416,6 @@
         "EXTREME": 1.6,
         "UNKNOWN": 1.0
       },
-      "QP4": {
-        "LIMITED": 0.5,
-        "MODERATE": 0.75,
-        "SIGNIFICANT": 1.0,
-        "VERY_SIGNIFICANT": 1.35,
-        "CRITICAL": 1.7,
-        "UNKNOWN": 1.0
-      },
       "QP6": {
         "VERY_LOW": 1.5,
         "LOW": 1.25,
@@ -436,7 +435,7 @@
         "UNKNOWN": 1.0
       }
     },
-    "qp8Elasticity": 0.25,
+    "qp8Elasticity": 1.0,
     "qp8ReferenceDailyCostEUR": 200000.0
   }
 }

@@ -15,7 +15,7 @@ return [
         $model = qk_test_model();
         $validated = QkValidation::validatePayload($model, qk_test_payload(qk_test_profile()));
 
-        assertCount(8, $validated['profileAnswers'], 'All eight profile answers should be validated');
+        assertCount(11, $validated['profileAnswers'], 'All eleven profile answers should be validated');
         assertCount(5, $validated['scenarioAnswers'], 'All five scenarios should be validated');
         assertSame('POSSIBLE', $validated['scenarioAnswers']['S1']['S1A'], 'Scenario answers should be normalised');
     },

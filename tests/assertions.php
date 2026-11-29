@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — minimal assertion helpers for the PHP test suite.
+ * QuickRisk — minimal assertion helpers for the PHP test suite.
  *
  * Deliberately dependency-free: the test suite must run with nothing more than a
  * PHP CLI binary and the repository itself.
@@ -36,6 +36,13 @@ function assertSame(mixed $expected, mixed $actual, string $message): void
 {
     if ($expected !== $actual) {
         qk_fail($message . ' (expected ' . var_export($expected, true) . ', got ' . var_export($actual, true) . ')');
+    }
+}
+
+function assertNotSame(mixed $unexpected, mixed $actual, string $message): void
+{
+    if ($unexpected === $actual) {
+        qk_fail($message . ' (both values were ' . var_export($actual, true) . ')');
     }
 }
 

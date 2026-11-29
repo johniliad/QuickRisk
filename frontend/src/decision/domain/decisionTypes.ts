@@ -6,8 +6,8 @@
  * small captions, or in Analyst Mode.
  */
 
-export const DECISION_METHODOLOGY_VERSION = '2.0';
-export const BOARD_PACK_VERSION = '2.0';
+export const DECISION_METHODOLOGY_VERSION = '2.1';
+export const BOARD_PACK_VERSION = '2.1';
 
 export type EvidenceQuality =
   | 'measured_internal'
@@ -46,6 +46,9 @@ export interface TreatmentDefinition {
   readonly causalEffects: {
     readonly frequency: EffectEstimate | null;
     readonly magnitude: EffectEstimate | null;
+    readonly primaryMagnitude?: EffectEstimate | null;
+    readonly secondaryProbability?: EffectEstimate | null;
+    readonly secondaryMagnitude?: EffectEstimate | null;
   };
   readonly implementationDelayDays: number;
   readonly initialCost: { readonly amount: number; readonly currency: string };
@@ -57,6 +60,21 @@ export interface TreatmentDefinition {
   readonly reviewedAt: string;
   readonly reviewOwner: string;
   readonly evidenceReference: string;
+  readonly evidenceDetails?: {
+    readonly schemaVersion: string;
+    readonly effectEvidenceStatus: string;
+    readonly quantitativeEffectMeasured: boolean;
+    readonly declaredEvidenceQuality: string;
+    readonly mechanismGroup: string;
+    readonly effectDirection: string;
+    readonly sourceReference: string;
+    readonly componentMapping: Readonly<Record<string, {
+      readonly modelComponent: string;
+      readonly effectUnits: string;
+      readonly appliesToScenarios: readonly string[];
+    }>>;
+    readonly transportabilityLimitations: readonly string[];
+  };
   readonly origin: 'curated' | 'custom';
   readonly enabled: boolean;
 }
@@ -69,6 +87,9 @@ export interface CustomTreatmentDefinition {
   causalEffects: {
     frequency: EffectEstimate | null;
     magnitude: EffectEstimate | null;
+    primaryMagnitude?: EffectEstimate | null;
+    secondaryProbability?: EffectEstimate | null;
+    secondaryMagnitude?: EffectEstimate | null;
   };
   implementationDelayDays: number;
   initialCost: number;
@@ -176,8 +197,13 @@ export interface TreatmentComparison {
         {
           readonly frequencyFactor: number;
           readonly magnitudeFactor: number;
+          readonly secondaryProbabilityFactor?: number;
+          readonly secondaryMagnitudeFactor?: number;
+          readonly secondaryProbabilityMultiplierRequested?: number;
+          readonly secondaryMagnitudeMultiplierRequested?: number;
           readonly kappa: number;
           readonly clampBound: boolean;
+          readonly applied?: readonly { readonly id: string; readonly group: string; readonly coverage: number }[];
         }
       >
     >;

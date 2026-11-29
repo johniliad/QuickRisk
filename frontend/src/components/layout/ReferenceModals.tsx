@@ -31,17 +31,17 @@ type MethodologyTabKey = 'baseline' | 'live' | 'decision';
 const METHODOLOGY_TABS: readonly { key: MethodologyTabKey; label: string; lede: string }[] = [
   {
     key: 'baseline',
-    label: 'Baseline FAIR-QK',
+    label: 'Baseline questionnaire',
     lede: 'The questionnaire, the five scenarios and the server-side simulation behind the results page.',
   },
   {
     key: 'live',
     label: 'Live SOC overlay',
-    lede: 'The synthetic SOC multiplier that QuickRisk Live applies to one scenario in the browser.',
+    lede: 'The 30-day exposure overlay and synthetic SOC multiplier that QuickRisk Live applies to one scenario in the browser.',
   },
   {
     key: 'decision',
-    label: 'Decision Lab & FAIR-CAM',
+    label: 'Decision Lab',
     lede: 'Treatment effects, the appetite verdict and risk-reduction efficiency per euro spent.',
   },
 ];
@@ -128,7 +128,7 @@ export function MethodologyModal({
 
         <p className="m-0 text-micro text-muted">
           Model {version.modelId} model {version.modelVersion} · calibration {version.calibrationVersion} ·{' '}
-          {version.defaultIterations.toLocaleString('en-GB')} simulated years per scenario · schema{' '}
+          {version.defaultIterations.toLocaleString('en-GB')} joint simulated years · schema{' '}
           {version.schemaVersion}.
         </p>
 

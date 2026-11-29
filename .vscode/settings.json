@@ -1,0 +1,6 @@
+{
+    "devin.defaultModel": "swe-2-1-medium",
+    "devin.defaultThoughtLevel": "medium",
+    "devin.defaultSpeed": "standard",
+    "devin.defaultMode": "bypass"
+}

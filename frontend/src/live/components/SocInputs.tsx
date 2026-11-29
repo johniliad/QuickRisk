@@ -1,6 +1,7 @@
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox, Label } from '@/components/ui/field';
 import {
+  SHORT_HORIZON_DAYS,
   SOC_LIMITS,
   STAGE_LABELS,
   STAGE_ORDER,
@@ -135,8 +136,9 @@ export function SocInputs({
             label="Identity response (60% modelled exposure reduction)"
           />
           <p className="m-0 text-micro text-muted">
-            Controls only modify the active overlay. With no active telemetry the multiplier stays at 1.00x,
-            so the baseline exposure is never silently reduced.
+            Controls only modify the active overlay. With no active telemetry the multiplier stays at 1.00x;
+            any remaining difference from the annual baseline is the explicit {SHORT_HORIZON_DAYS}-day time proration, not a
+            hidden control effect.
           </p>
         </fieldset>
       </CardContent>

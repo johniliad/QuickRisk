@@ -32,7 +32,7 @@ final class QkLiveArrayRepository implements QkLiveRepository
      * @param array<int,array<string,mixed>> $scenarios
      * @param array<int,string> $methodologyVersions
      */
-    public function __construct(array $scenarios = [], array $methodologyVersions = ['1.0'])
+    public function __construct(array $scenarios = [], array $methodologyVersions = ['1.1'])
     {
         $this->scenarios = $scenarios;
         $this->methodologyVersions = $methodologyVersions;

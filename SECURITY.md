@@ -1,6 +1,6 @@
 # Security policy
 
-FAIR QuickRisk — <https://quickrisk.iliadis.net/> — is an independently developed,
+QuickRisk — <https://quickrisk.iliadis.net/> — is an independently developed,
 Apache-2.0 licensed cyber-risk estimation tool. This policy says how to report a security
 problem, what is in scope, and what you can expect in return.
 

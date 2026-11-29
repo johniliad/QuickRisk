@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — logging.
+ * QuickRisk — logging.
  *
  * Zero-retention rule: only a fixed set of event codes is ever logged. User
  * answers, results, seeds, client identifiers and payload fragments are never
@@ -47,6 +47,6 @@ final class QkLog
         }
 
         // Intentionally no interpolation of any runtime value.
-        error_log('FAIR QuickRisk event: ' . $code);
+        error_log('QuickRisk event: ' . $code);
     }
 }

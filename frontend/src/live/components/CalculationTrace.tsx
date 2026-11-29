@@ -54,7 +54,7 @@ export function CalculationTrace({ result, symbol }: { result: RealTimeRiskResul
               </TableRow>
               <TableRow>
                 <TableCell>
-                  Telemetry score ({trace.rawTelemetry.toFixed(1)} raw, capped at 100)
+                  Telemetry score ({trace.rawTelemetry.toFixed(1)} raw, soft-capped toward 100)
                 </TableCell>
                 <TableCell className="font-semibold">{trace.cappedTelemetry.toFixed(1)}</TableCell>
               </TableRow>
@@ -81,9 +81,18 @@ export function CalculationTrace({ result, symbol }: { result: RealTimeRiskResul
                 </TableCell>
               </TableRow>
               <TableRow>
-                <TableCell>Real-Time EAL (baseline × multiplier)</TableCell>
+                <TableCell>
+                  Annual baseline prorated to {trace.shortHorizonDays} days ({formatMoney(trace.baselineEal, symbol)} ×{' '}
+                  {trace.shortHorizonDays}/365)
+                </TableCell>
                 <TableCell className="font-semibold">
-                  {formatMoney(trace.baselineEal, symbol)} × {trace.multiplierApplied.toFixed(2)} ={' '}
+                  {formatMoney(trace.baselineShortHorizonExposure, symbol)}
+                </TableCell>
+              </TableRow>
+              <TableRow>
+                <TableCell>{trace.shortHorizonDays}-day exposure overlay</TableCell>
+                <TableCell className="font-semibold">
+                  {formatMoney(trace.baselineShortHorizonExposure, symbol)} × {trace.multiplierApplied.toFixed(2)} ={' '}
                   {formatMoney(trace.realTimeEal, symbol)}
                 </TableCell>
               </TableRow>

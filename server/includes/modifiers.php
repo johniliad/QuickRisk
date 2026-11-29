@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — organisation-profile modifiers.
+ * QuickRisk — organisation-profile modifiers.
  *
  * Converts organisation-profile answers into explicit multipliers and widening
  * factors. All modifier values come from the versioned model parameters; none are

@@ -76,6 +76,14 @@ describe('plain-language vocabulary and mapping', () => {
     expect(summary.worstScenarioBadYear).toBe('€5M');
   });
 
+  it('describes the implemented portfolio-selection rule rather than full-appetite optimisation', () => {
+    const selection = DECISION_DISCLOSURE.find((row) => row.model === 'Portfolio selection');
+    expect(selection?.formula).toContain('lowest-cost evaluated combination');
+    expect(selection?.formula).toContain('indicative-exposure criterion');
+    expect(selection?.formula).toContain('do not rank portfolios');
+    expect(selection?.formula).not.toContain('satisfies your stated appetite and budget');
+  });
+
   it('ships complete disclosure mappings for all three surfaces', () => {
     for (const rows of [CORE_DISCLOSURE, LIVE_DISCLOSURE, DECISION_DISCLOSURE]) {
       expect(rows.length).toBeGreaterThan(0);

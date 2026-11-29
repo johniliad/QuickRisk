@@ -103,6 +103,49 @@ function qk_decision_custom_test_resolve(array $definition): array
     );
 }
 
+/**
+ * Combined frequency factor for two treatments that share one mechanism group.
+ *
+ * The effects are supplied directly so the test exercises the grouping rule rather than the
+ * sampling of a treatment's effect, which is keyed by treatment identity and would otherwise
+ * change when a treatment is renamed.
+ *
+ * @param float|null $first
+ * @param float|null $second
+ */
+function qk_decision_custom_overlap_factor(?float $first, ?float $second): float
+{
+    $model = qk_test_model();
+    $config = qk_decision_config(qk_config());
+    $validated = QkValidation::validatePayload($model, qk_test_payload(qk_test_profile()));
+    $inference = QkInferenceRepository::load(qk_config(), $model);
+    $vectors = QkRiskEngine::lossVectors($model, $inference, $validated, 20261107, 1500);
+    $treatments = [
+        [
+            'id' => 'aaa-control',
+            'mechanismGroup' => 'identity',
+            'applicableScenarios' => ['all'],
+            'interactionDefaults' => ['sameGroupIndependentCoverage' => 0.65],
+        ],
+        [
+            'id' => 'zzz-control',
+            'mechanismGroup' => 'identity',
+            'applicableScenarios' => ['all'],
+            'interactionDefaults' => ['sameGroupIndependentCoverage' => 0.65],
+        ],
+    ];
+    $effects = [
+        'effects' => [
+            'aaa-control' => ['frequency' => $first, 'magnitude' => null],
+            'zzz-control' => ['frequency' => $second, 'magnitude' => null],
+        ],
+        'series' => [],
+    ];
+    $factors = qk_decision_scenario_factors($vectors, $treatments, $effects, $config);
+
+    return (float) $factors['byScenario']['S2']['frequencyFactor'];
+}
+
 return [
     'decision custom identity: same name with different effects produces different ids' => function (): void {
         $first = qk_decision_custom_test_definition();
@@ -296,6 +339,50 @@ return [
         assertSame([], $after['payload']['data']['custom'], 'The deleted treatment must leave the catalogue');
     },
 
+    'decision custom validation: component-specific levers are preserved and legacy magnitude maps once' => function (): void {
+        $config = qk_decision_custom_test_config();
+        $secondaryOnly = qk_decision_custom_test_definition([
+            'causalEffects' => [
+                'frequency' => null,
+                'magnitude' => null,
+                'secondaryProbability' => ['min' => 0.05, 'mostLikely' => 0.15, 'max' => 0.25],
+                'secondaryMagnitude' => ['min' => 0.10, 'mostLikely' => 0.20, 'max' => 0.40],
+            ],
+        ]);
+        $validated = qk_decision_treatment_selection(['source' => 'custom', 'definition' => $secondaryOnly], $config);
+        assertSame(0.15, (float) $validated['causalEffects']['secondaryProbability']['mostLikely'], 'A secondary-probability lever must be preserved');
+        assertSame(0.20, (float) $validated['causalEffects']['secondaryMagnitude']['mostLikely'], 'A secondary-magnitude lever must be preserved');
+        assertSame(null, $validated['causalEffects']['primaryMagnitude'], 'A secondary-only treatment must not acquire a primary effect');
+        assertSame(null, $validated['causalEffects']['magnitude'], 'The legacy magnitude alias must remain empty for a secondary-only treatment');
+
+        $legacy = qk_decision_custom_test_definition([
+            'causalEffects' => [
+                'frequency' => null,
+                'magnitude' => ['min' => 0.10, 'mostLikely' => 0.20, 'max' => 0.30],
+            ],
+        ]);
+        $mapped = qk_decision_treatment_selection(['source' => 'custom', 'definition' => $legacy], $config);
+        assertSame(
+            $mapped['causalEffects']['magnitude'],
+            $mapped['causalEffects']['primaryMagnitude'],
+            'Legacy magnitude must be exactly the primary-magnitude alias'
+        );
+
+        $conflicting = qk_decision_custom_test_definition([
+            'causalEffects' => [
+                'frequency' => null,
+                'magnitude' => ['min' => 0.10, 'mostLikely' => 0.20, 'max' => 0.30],
+                'primaryMagnitude' => ['min' => 0.10, 'mostLikely' => 0.20, 'max' => 0.30],
+            ],
+        ]);
+        try {
+            qk_decision_treatment_selection(['source' => 'custom', 'definition' => $conflicting], $config);
+            qk_fail('Supplying magnitude and primaryMagnitude together must be rejected');
+        } catch (QkLiveHttpError $error) {
+            assertSame(422, $error->status, 'The duplicate magnitude mapping must return 422');
+        }
+    },
+
     'decision custom lifecycle: an incomplete definition is rejected and nothing is stored' => function (): void {
         $config = qk_decision_custom_test_config();
         $decisionRepository = new QkDecisionArrayRepository(['2.0', '1.0']);
@@ -346,5 +433,30 @@ return [
         assertSame('Owner analysis', $ownerList['payload']['data'][0]['title'], 'The owner must see their analysis');
         assertSame(1, count($foreignList['payload']['data']), 'The foreign session must see exactly one analysis');
         assertSame('Foreign analysis', $foreignList['payload']['data'][0]['title'], 'The foreign session must not see the owner record');
+    },
+
+    'decision custom identity: overlap credit cannot depend on which treatment carries which effect' => function (): void {
+        // Two treatments in one mechanism group. The multiset of effects is identical in both runs;
+        // only the identifier carrying each effect changes. Before P2-1 the lexicographically
+        // smaller id received full credit, so a rename could change the answer.
+        $left = qk_decision_custom_overlap_factor(0.45, 0.10);
+        $right = qk_decision_custom_overlap_factor(0.10, 0.45);
+
+        assertTrue(
+            abs($left - $right) < 1.0e-12,
+            'Swapping which identifier carries each effect must not change the combined factor (left='
+                . $left . ', right=' . $right . ')'
+        );
+        assertTrue($left > 0.0 && $left < 1.0, 'The combined factor must stay inside (0, 1)');
+        // The larger effect keeps full credit: 1 - 0.45 = 0.55, and the smaller member adds only its
+        // independent share, so the product is above (1 - 0.45) * (1 - 0.10) = 0.495.
+        assertTrue(
+            $left > (1.0 - 0.45) * (1.0 - 0.10) && $left < (1.0 - 0.45),
+            'The group must credit the largest effect fully and the overlap partially (got ' . $left . ')'
+        );
+        assertTrue(
+            abs($left - (1.0 - 0.45) * (1.0 - 0.65 * 0.10)) < 1.0e-9,
+            'The overlap must apply the configured independent coverage to the smaller effect'
+        );
     },
 ];

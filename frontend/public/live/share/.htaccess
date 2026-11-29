@@ -1,4 +1,4 @@
-# FAIR QuickRisk Live — public share route.
+# QuickRisk Live — public share route.
 #
 # A share link is served at /live/share/{randomToken}. There is no client-side router, so the
 # only rewrite this application needs is the one below: it maps the opaque token path onto the

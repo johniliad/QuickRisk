@@ -11,13 +11,13 @@ declare(strict_types=1);
  */
 
 /** Version of the Decision Lab methodology (labels, rules, interaction defaults). */
-const QK_DECISION_METHODOLOGY_VERSION = '2.0';
+const QK_DECISION_METHODOLOGY_VERSION = '2.1';
 
 /** Version of the Board Risk Pack report structure. */
-const QK_BOARD_PACK_VERSION = '2.0';
+const QK_BOARD_PACK_VERSION = '2.1';
 
 /** Model of treatment effect combination (paired, posterior-integrated driver effects). */
-const QK_DECISION_EFFECT_MODEL = 'posterior-predictive-shared-treatment-draws';
+const QK_DECISION_EFFECT_MODEL = 'posterior-predictive-shared-component-treatment-draws';
 
 /**
  * Evidence quality vocabulary. The label describes the provenance of the treatment

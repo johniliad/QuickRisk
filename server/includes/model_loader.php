@@ -10,7 +10,7 @@ final class QkModelException extends RuntimeException
 }
 
 /**
- * FAIR QuickRisk — authoritative model loader (read-only).
+ * QuickRisk — authoritative model loader (read-only).
  *
  * Loads the version-controlled model from an absolute filesystem path outside the
  * public web root. The loader never writes to the model directory and never
@@ -551,6 +551,44 @@ final class QkModel
             throw new QkModelException('MODEL_SENSITIVITY_INVALID');
         }
 
+        // The Unknown-likelihood dispersion multiplier and the severity sigma floor change the
+        // modelled tail directly, so both must exist, be bounded and carry a rationale.
+        $sampling = (array) ($parameters['sampling'] ?? []);
+        $posterior = (array) ($parameters['posteriorInference'] ?? []);
+        $dispersion = $posterior['unknownLikelihoodDispersionMultiplier'] ?? null;
+        if (!is_numeric($dispersion) || (float) $dispersion < 1.0 || (float) $dispersion > 5.0) {
+            throw new QkModelException('MODEL_UNKNOWN_DISPERSION_MULTIPLIER_INVALID');
+        }
+        if (trim((string) ($posterior['unknownLikelihoodDispersionMultiplierRationale'] ?? '')) === '') {
+            throw new QkModelException('MODEL_UNKNOWN_DISPERSION_MULTIPLIER_UNDOCUMENTED');
+        }
+        $sigmaFloor = $sampling['lossMagnitudeSigmaFloor'] ?? null;
+        if (!is_numeric($sigmaFloor) || (float) $sigmaFloor < 0.0 || (float) $sigmaFloor > 3.0) {
+            throw new QkModelException('MODEL_SIGMA_FLOOR_INVALID');
+        }
+        foreach ((array) ($sampling['clamps'] ?? []) as $clampName => $clamp) {
+            if (!is_array($clamp) || !isset($clamp['min'], $clamp['max'])) {
+                continue;
+            }
+            if (!is_numeric($clamp['min']) || !is_numeric($clamp['max']) || (float) $clamp['max'] <= (float) $clamp['min']) {
+                throw new QkModelException('MODEL_CLAMP_ORDER_INVALID:' . (string) $clampName);
+            }
+        }
+        $limits = (array) ($parameters['engineLimits'] ?? []);
+        $minimumIterations = (int) ($limits['minimumIterations'] ?? 0);
+        $maximumIterations = (int) ($limits['maximumIterations'] ?? 0);
+        $defaultIterations = (int) ($this->manifest['defaultIterations'] ?? 0);
+        if ($minimumIterations < 1 || $maximumIterations < $minimumIterations) {
+            throw new QkModelException('MODEL_ENGINE_LIMITS_INVALID');
+        }
+        if ($defaultIterations < $minimumIterations || $defaultIterations > $maximumIterations) {
+            throw new QkModelException('MODEL_DEFAULT_ITERATIONS_OUT_OF_RANGE');
+        }
+        $errorThreshold = $limits['monteCarloErrorThreshold'] ?? null;
+        if (!is_numeric($errorThreshold) || (float) $errorThreshold <= 0.0 || (float) $errorThreshold >= 1.0) {
+            throw new QkModelException('MODEL_MONTE_CARLO_THRESHOLD_INVALID');
+        }
+
         // The widening mean-shift cap is what keeps an Unknown answer from inflating a central
         // estimate; the model is invalid without it, because unbounded widening silently moves
         // the expected value.
@@ -677,10 +715,19 @@ final class QkModel
         if (!is_array($paragraphs) || count($paragraphs) < 8) {
             throw new QkModelException('MODEL_DISCLAIMER_INCOMPLETE');
         }
-        foreach (['privacyNotice', 'positioning', 'methodology', 'terminology', 'limitations', 'reportLabels'] as $key) {
+        foreach (['privacyNotice', 'positioning', 'methodology', 'terminology', 'limitations', 'reportLabels', 'portfolioAttribution'] as $key) {
             if (!is_array($content[$key] ?? null)) {
                 throw new QkModelException('MODEL_CONTENT_INCOMPLETE');
             }
+        }
+        // The portfolio total is a sum of scenarios, so the model must state how an incident is
+        // attributed to one of them. Without this rule the sum silently assumes exclusivity that
+        // the scenario set does not establish (audit P0-7).
+        $attribution = (array) ($content['portfolioAttribution'] ?? []);
+        if (trim((string) ($attribution['policy'] ?? '')) === ''
+            || trim((string) ($attribution['statement'] ?? '')) === ''
+        ) {
+            throw new QkModelException('MODEL_ATTRIBUTION_POLICY_MISSING');
         }
         if (($content['disclaimerVersion'] ?? null) !== ($this->manifest['disclaimerVersion'] ?? null)) {
             throw new QkModelException('MODEL_DISCLAIMER_VERSION_MISMATCH');

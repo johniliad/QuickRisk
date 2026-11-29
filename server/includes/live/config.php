@@ -23,7 +23,7 @@ declare(strict_types=1);
 function qk_live_config(array $appConfig): array
 {
     $defaults = [
-        'methodologyVersion' => '1.0',
+        'methodologyVersion' => '1.1',
         'sessionCookieName' => 'qrl_sid',
         'sessionTtlDays' => 30,
         'shareTtlDays' => null,

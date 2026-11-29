@@ -67,14 +67,21 @@ export function ScenarioDetailPanel({
   const mixtureInputs = Object.entries(scenario.inputs).filter(([, input]) => input.kind === 'mixture');
   const usesPosterior = Object.values(scenario.inputs).some((input) => input.kind === 'posterior');
   const posteriorUnknown = scenario.answers.some((answer) => answer.unknown) && usesPosterior;
-  const lossAnchorLabel =
-    scenario.lossAnchorSource === 'reported-daily-disruption-cost'
-      ? 'your reported daily disruption cost'
-      : scenario.lossAnchorSource === 'derived-from-profile'
-        ? 'derived from your organisation profile (daily disruption cost was Unknown)'
-        : scenario.lossAnchorSource === 'reference-class-severity'
-          ? 'reference-class positive severity (daily disruption cost was Unknown)'
-          : 'your daily disruption cost applied as a weak severity elasticity to reference-class positive severity';
+  const lossAnchorLabel = (() => {
+    switch (scenario.lossAnchorSource) {
+      case 'reported-daily-disruption-cost':
+        return 'your reported daily disruption cost';
+      case 'derived-from-profile':
+        return 'derived from your organisation profile (daily disruption cost was Unknown)';
+      case 'reference-class-severity':
+        // Records saved before CAL-2.1 used the reference-class severity as the loss scale.
+        return 'reference-class positive severity (record saved before CAL-2.1; daily disruption cost was Unknown)';
+      default:
+        // 'elicitation-adjusted-reference-severity': records saved before CAL-2.1, which applied the
+        // reported daily cost as a weak elasticity to the reference-class severity.
+        return 'reference-class positive severity adjusted by your reported daily disruption cost (record saved before CAL-2.1)';
+    }
+  })();
 
   return (
     <section className="grid gap-5" aria-labelledby={`detail-${scenario.code}`}>
@@ -117,7 +124,7 @@ export function ScenarioDetailPanel({
                   {answer.label}
                   {answer.unknown
                     ? posteriorUnknown
-                      ? ' (Unknown — reference posterior retained)'
+                      ? ' (Unknown — reference rate retained, dispersion widened)'
                       : ' (Unknown — modelled as a mixture of the available answers)'
                     : ''}
                 </DefinitionItem>
@@ -151,11 +158,23 @@ export function ScenarioDetailPanel({
               {posteriorUnknown ? (
                 <div className="grid gap-1">
                   <p className="m-0 text-micro font-bold uppercase tracking-[0.08em] text-muted">
-                    Unknown answers retained the reference posterior
+                    Unknown answers keep the reference rate and widen the range
                   </p>
                   <p className="m-0 text-small text-muted">
-                    No synthetic mixture or extreme value was inserted. The estimate uses the reference-class
-                    posterior unchanged for frequency or severity, and the input-confidence rating is lower.
+                    No synthetic mixture or extreme value was inserted. An Unknown likelihood retains the reference
+                    centre and widens its dispersion, so the range reflects the missing answer without deliberately
+                    shifting the expected rate, and the input-confidence rating is lower.
+                  </p>
+                </div>
+              ) : null}
+              {scenario.severitySummaryTruncated === true ? (
+                <div className="grid gap-1">
+                  <p className="m-0 text-micro font-bold uppercase tracking-[0.08em] text-muted">
+                    Severity summary truncated
+                  </p>
+                  <p className="m-0 text-small text-muted">
+                    This run produced more per-event severities than the response stores, so the reported severity
+                    summary covers a bounded sample. The annual-loss distribution itself uses every simulated event.
                   </p>
                 </div>
               ) : null}
@@ -248,12 +267,55 @@ export function ScenarioDetailPanel({
             <p className="m-0 text-small text-muted">{scenario.interpretation.unknownStatement}</p>
           )}
           <p className="m-0 text-small text-muted">
-            The range is simulated from assumptions, not a forecast. A wide range means the model is genuinely
-            uncertain about this scenario, usually because an answer was Unknown or because the modelled inputs
-            span a broad band.
+            The range is simulated from assumptions, not a forecast. A wide range reflects both modelled event
+            variability and uncertainty in the inputs, evidence and assumptions; it is not by itself evidence that
+            an answer was poor.
           </p>
         </CardContent>
       </Card>
+
+
+      {isAnalyst && scenario.calculationTrace !== undefined ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>Numeric calculation trace</CardTitle>
+          </CardHeader>
+          <CardContent className="grid gap-3">
+            <div className="overflow-x-auto">
+              <table className="w-full border-collapse text-small">
+                <thead>
+                  <tr className="border-b border-border text-left text-micro uppercase tracking-[0.08em] text-muted">
+                    <th className="py-2 pr-3 font-semibold">Step</th>
+                    <th className="py-2 pr-3 font-semibold">Value</th>
+                    <th className="py-2 pr-3 font-semibold">Formula</th>
+                    <th className="py-2 font-semibold">Provenance</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {scenario.calculationTrace.map((step) => (
+                    <tr key={step.step} className="border-b border-border/60 align-top">
+                      <td className="py-2 pr-3 font-semibold text-heading">{step.step.replaceAll('-', ' ')}</td>
+                      <td className="py-2 pr-3">
+                        {step.unit.startsWith('currency')
+                          ? formatMoney(step.value, symbol)
+                          : step.unit === 'probability'
+                            ? formatPercent(step.value)
+                            : `${step.value.toFixed(3)} ${step.unit}`}
+                      </td>
+                      <td className="py-2 pr-3 text-muted">{step.formula}</td>
+                      <td className="py-2 text-muted">{step.provenance}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="m-0 text-micro text-muted">
+              Frequency and magnitude rows are particle-averaged model quantities; the expected-annual-loss row is the
+              deterministic weighted-particle integration. Monte Carlo percentiles remain simulation-based.
+            </p>
+          </CardContent>
+        </Card>
+      ) : null}
 
       {isAnalyst ? (
         <Card>

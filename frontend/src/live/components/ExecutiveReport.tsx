@@ -38,8 +38,20 @@ export function ExecutiveReport({
 }) {
   const state = assessment.inputState;
   const result = assessment.result;
-  const delta = result.realTimeEal - result.baselineEal;
-  const deltaText = `${delta >= 0 ? 'increase' : 'reduction'} of ${formatMoney(Math.abs(delta), symbol)}`;
+  const isLegacyAnnualOverlay =
+    result.methodologyVersion === '1.0' &&
+    result.baselineShortHorizonExposure === undefined &&
+    result.shortHorizonDays === undefined;
+  const shortHorizonDays = result.shortHorizonDays ?? 30;
+  const baselineShortHorizonExposure =
+    result.baselineShortHorizonExposure ??
+    Math.round(((result.baselineEal * shortHorizonDays) / 365) * 100) / 100;
+  const comparisonBaseline = isLegacyAnnualOverlay ? result.baselineEal : baselineShortHorizonExposure;
+  const comparisonLabel = isLegacyAnnualOverlay
+    ? 'the annual baseline'
+    : `the prorated ${shortHorizonDays}-day baseline`;
+  const delta = result.realTimeEal - comparisonBaseline;
+  const deltaText = `${delta >= 0 ? 'increase' : 'reduction'} of ${formatMoney(Math.abs(delta), symbol)} versus ${comparisonLabel}`;
 
   const controls: string[] = [];
   if (state.isEdrIsolated) controls.push('EDR host isolation active');
@@ -123,11 +135,20 @@ export function ExecutiveReport({
           <p className="m-0">
             Baseline EAL: <strong>{formatMoney(result.baselineEal, symbol)} / year</strong>
           </p>
+          {isLegacyAnnualOverlay ? null : (
+            <p className="m-0">
+              Prorated {shortHorizonDays}-day baseline:{' '}
+              <strong>{formatMoney(baselineShortHorizonExposure, symbol)}</strong>
+            </p>
+          )}
           <p className="m-0">
-            Real-Time EAL: <strong>{formatMoney(result.realTimeEal, symbol)} / year</strong> ({deltaText})
+            {isLegacyAnnualOverlay ? 'Real-time exposure overlay' : `${shortHorizonDays}-day exposure overlay`}:{' '}
+            <strong>{formatMoney(result.realTimeEal, symbol)}</strong> ({deltaText})
           </p>
           <p className="m-0 text-micro text-muted">
-            The overlay is an illustrative application of the SOC multiplier to the stored QuickRisk baseline.
+            {isLegacyAnnualOverlay
+              ? 'For this methodology v1.0 record, annual EAL is the base to which the SOC multiplier is applied.'
+              : `The overlay prorates annual EAL to ${shortHorizonDays} days and then applies the SOC incident-pressure multiplier.`}{' '}
             It is not the organization's actual financial loss.
           </p>
         </CardContent>
@@ -177,7 +198,8 @@ export function ExecutiveReport({
                 <li key={`${event.sequenceNo}-${event.offsetMs}`}>
                   <span className="font-semibold">+{Math.round(event.offsetMs / 1000)}s</span> {event.label} —
                   risk {event.result.realTimeRisk} ({event.result.riskBand}),{' '}
-                  {event.result.socMultiplier.toFixed(2)}x, {formatMoney(event.result.realTimeEal, symbol)}
+                  {event.result.socMultiplier.toFixed(2)}x, {formatMoney(event.result.realTimeEal, symbol)}{' '}
+                  {event.result.methodologyVersion === '1.0' ? '(legacy annual overlay)' : '(30-day overlay)'}
                 </li>
               ))}
             </ol>

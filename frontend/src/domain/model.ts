@@ -202,6 +202,12 @@ export interface ContentBundle {
   readonly limitations: LimitationsContent;
   readonly confidenceNotice: ConfidenceNoticeContent;
   readonly annualisationNotice: AnnualisationNoticeContent;
+  /** How an incident is attributed to exactly one scenario (portfolio-sum validity). */
+  readonly portfolioAttribution: {
+    readonly policy: string;
+    readonly title: string;
+    readonly statement: string;
+  };
   readonly outOfScope: readonly string[];
   readonly evidenceSources: readonly EvidenceSource[];
   readonly reportLabels: ReportLabels;

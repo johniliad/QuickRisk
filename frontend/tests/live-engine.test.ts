@@ -32,7 +32,7 @@ const CONTROL_COMBINATIONS: readonly { edr: boolean; network: boolean; identity:
   { edr: true, network: true, identity: true },
 ];
 
-describe('QuickRisk Live methodology v1.0 — mandatory test vectors', () => {
+describe('QuickRisk Live methodology v1.1 — mandatory test vectors', () => {
   it('Test A: zero telemetry always yields a 1.00x multiplier, whatever the controls', () => {
     for (const controls of CONTROL_COMBINATIONS) {
       const result = calculateRealTimeRisk(
@@ -48,28 +48,29 @@ describe('QuickRisk Live methodology v1.0 — mandatory test vectors', () => {
       );
       expect(result.telemetryScore).toBe(0);
       expect(result.socMultiplier).toBe(1);
-      // Baseline preservation: controls never silently reduce the baseline exposure.
-      expect(result.realTimeEal).toBe(100_000);
+      // Zero telemetry preserves the prorated short-horizon baseline; controls are not double-counted.
+      expect(result.baselineShortHorizonExposure).toBe(8_219.18);
+      expect(result.realTimeEal).toBe(8_219.18);
       expect(result.realTimeRisk).toBe(0);
       expect(result.riskBand).toBe('Low');
     }
   });
 
-  it('Test B: maximum telemetry without mitigation yields 4.00x and a risk index of 100', () => {
+  it('Test B: maximum telemetry without mitigation approaches the soft telemetry ceiling', () => {
     // 15 IOCs at 100% confidence = 180, plus active compromise 75, plus 4x velocity = 30.
     const result = calculateRealTimeRisk(
       state({ incidentStage: 'compromise', iocCount: 15, iocConfidence: 1, alertVelocity: 4 }),
       100_000,
     );
-    expect(result.telemetryScore).toBe(100);
+    expect(result.telemetryScore).toBeCloseTo(90.6985510789, 8);
     expect(result.mitigationFactor).toBe(1);
-    expect(result.socMultiplier).toBe(4);
-    expect(result.realTimeRisk).toBe(100);
+    expect(result.socMultiplier).toBe(3.72);
+    expect(result.realTimeRisk).toBe(91);
     expect(result.riskBand).toBe('Critical');
-    expect(result.realTimeEal).toBe(400_000);
+    expect(result.realTimeEal).toBe(30_575.35);
   });
 
-  it('Test C: maximum telemetry with every control yields a 0.05 mitigation factor, 0.20x and index 5', () => {
+  it('Test C: maximum telemetry with every control yields a 0.05 mitigation factor and index 5', () => {
     const result = calculateRealTimeRisk(
       state({
         incidentStage: 'compromise',
@@ -82,23 +83,24 @@ describe('QuickRisk Live methodology v1.0 — mandatory test vectors', () => {
       }),
       100_000,
     );
-    expect(result.telemetryScore).toBe(100);
+    expect(result.telemetryScore).toBeCloseTo(90.6985510789, 8);
     expect(result.mitigationFactor).toBeCloseTo(0.05, 10);
-    expect(result.socMultiplier).toBe(0.2);
+    expect(result.socMultiplier).toBe(0.27);
     expect(result.realTimeRisk).toBe(5);
     expect(result.riskBand).toBe('Low');
-    expect(result.realTimeEal).toBe(20_000);
+    expect(result.realTimeEal).toBe(2_219.18);
   });
 
-  it('Test D: real-time EAL is exactly the baseline multiplied by the SOC multiplier', () => {
-    // telemetry 42 => 1 + 0.42 x 3 = 2.26
+  it('Test D: the 30-day overlay is the prorated baseline multiplied by the SOC multiplier', () => {
+    // raw telemetry 42 => soft score 29.53, multiplier 1 + 0.2953 x 3 = 1.89
     const result = calculateRealTimeRisk(
       state({ incidentStage: 'triage', iocCount: 2, iocConfidence: 0.5, alertVelocity: 2 }),
       100_000,
     );
-    expect(result.telemetryScore).toBe(42);
-    expect(result.socMultiplier).toBe(2.26);
-    expect(result.realTimeEal).toBe(226_000);
+    expect(result.telemetryScore).toBeCloseTo(29.5311910281, 8);
+    expect(result.socMultiplier).toBe(1.89);
+    expect(result.baselineShortHorizonExposure).toBe(8_219.18);
+    expect(result.realTimeEal).toBe(15_534.25);
   });
 
   it('reports the methodology version with every result', () => {
@@ -110,15 +112,15 @@ describe('QuickRisk Live engine — stage, IOC and velocity contributions', () =
   it('scores each incident stage as documented', () => {
     const stages = [
       ['none', 0],
-      ['triage', 20],
-      ['anomaly', 45],
-      ['compromise', 75],
+      ['triage', 15.3518275109],
+      ['anomaly', 31.2710721209],
+      ['compromise', 46.4738571481],
     ] as const;
 
     for (const [stage, expected] of stages) {
       const result = calculateRealTimeRisk(state({ incidentStage: stage }), 1);
-      expect(result.telemetryScore).toBe(expected);
-      expect(result.trace.stageContribution).toBe(expected);
+      expect(result.telemetryScore).toBeCloseTo(expected, 8);
+      expect(result.trace.stageContribution).toBe(stage === 'none' ? 0 : stage === 'triage' ? 20 : stage === 'anomaly' ? 45 : 75);
     }
   });
 
@@ -127,7 +129,7 @@ describe('QuickRisk Live engine — stage, IOC and velocity contributions', () =
     const high = calculateRealTimeRisk(state({ iocCount: 3, iocConfidence: 1 }), 1);
     expect(low.trace.iocContribution).toBeCloseTo(3.6, 10);
     expect(high.trace.iocContribution).toBe(36);
-    expect(high.trace.cappedTelemetry - low.trace.cappedTelemetry).toBeCloseTo(32.4, 10);
+    expect(high.trace.cappedTelemetry - low.trace.cappedTelemetry).toBeCloseTo(22.9627312867, 8);
   });
 
   it('adds 10 points per unit of velocity above 1.0 and nothing at 1.0', () => {
@@ -135,14 +137,15 @@ describe('QuickRisk Live engine — stage, IOC and velocity contributions', () =
     expect(calculateRealTimeRisk(state({ alertVelocity: 5 }), 1).trace.velocityContribution).toBe(40);
   });
 
-  it('caps the telemetry score at 100 and records the raw value in the trace', () => {
+  it('soft-caps the telemetry score toward 100 and records the raw value in the trace', () => {
     const result = calculateRealTimeRisk(
       state({ incidentStage: 'compromise', iocCount: 15, iocConfidence: 1, alertVelocity: 5 }),
       1,
     );
     expect(result.trace.rawTelemetry).toBeGreaterThan(100);
-    expect(result.trace.cappedTelemetry).toBe(100);
-    expect(result.telemetryScore).toBe(100);
+    expect(result.trace.cappedTelemetry).toBeCloseTo(91.4422538722, 8);
+    expect(result.trace.cappedTelemetry).toBeLessThan(100);
+    expect(result.telemetryScore).toBe(result.trace.cappedTelemetry);
   });
 });
 
@@ -204,7 +207,7 @@ describe('QuickRisk Live engine — controls, bounds and invariants', () => {
               expect(Number.isFinite(result.realTimeEal)).toBe(true);
               expect(result.realTimeEal).toBeGreaterThanOrEqual(0);
               expect(['Low', 'Medium', 'High', 'Critical']).toContain(result.riskBand);
-              expect(result.realTimeEal).toBeCloseTo(result.baselineEal * result.socMultiplier, 2);
+              expect(result.realTimeEal).toBeCloseTo(result.baselineShortHorizonExposure * result.socMultiplier, 2);
             }
           }
         }

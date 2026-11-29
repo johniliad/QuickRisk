@@ -90,7 +90,7 @@ export function AssessmentActions({
             ? 'Saved. The stored assessment matches the current simulation.'
             : saveStatus === 'edited'
               ? 'Unsaved changes. The stored assessment and any share link still describe the last saved state.'
-              : 'Not saved. Saving is an explicit action; nothing is stored while you move the controls.'}
+              : 'Not saved. Saving is an explicit action; no simulation data is stored while you move the controls.'}
         </p>
 
         <div className="flex flex-wrap gap-2">

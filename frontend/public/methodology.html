@@ -3,10 +3,10 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Methodology, limitations and disclaimer | FAIR QuickRisk</title>
+    <title>Methodology, limitations and disclaimer | QuickRisk</title>
     <meta
       name="description"
-      content="How FAIR QuickRisk estimates cyber-risk exposure: the simplified model, the typical-year/bad-year (1 in 10) reading, limitations, zero-retention privacy statement and full disclaimer."
+      content="How QuickRisk estimates cyber-risk exposure: the simplified model, the typical-year/bad-year (1 in 10) reading, limitations, zero-retention privacy statement and full disclaimer."
     />
     <link rel="canonical" href="https://quickrisk.iliadis.net/methodology.html" />
     <style>
@@ -113,7 +113,7 @@
   <body>
     <header>
       <div class="shell">
-        <p class="eyebrow">FAIR QuickRisk</p>
+        <p class="eyebrow">QuickRisk</p>
         <h1>Methodology, limitations and disclaimer</h1>
         <p class="lede">
           Estimate your likely annual cyber-loss across five common scenarios using the active FAIR-QK-2.0
@@ -127,16 +127,34 @@
     <main class="shell">
       <h2>What the application does</h2>
       <p>
-        FAIR QuickRisk asks eight organisation-profile questions and exactly two questions for each of five
-        predefined scenarios. A Bayesian reference-class posterior, informed by documented public evidence and
-        your answers, supplies correlated frequency, materiality and severity parameters. The server then
-        simulates 5,000 years per scenario: each year draws a Poisson count of material-loss events and a
-        severity for every event, and the scenario and portfolio annual totals are summarised.
+        QuickRisk asks eleven organisation-profile questions (eight required and three optional cost
+        questions) and exactly two questions for each of five predefined scenarios. A Bayesian reference-class posterior, informed by documented public evidence and
+        your answers, supplies correlated frequency and materiality parameters. Loss is decomposed into
+        downtime cost (your daily disruption-cost anchor multiplied by effective downtime duration),
+        separately estimated response/recovery cost, and separately estimated secondary consequences. The server then simulates 10,000 joint years, evaluating all five scenarios in each year: each scenario-year draws a
+        Poisson count of material-loss events and a severity for every event, and the scenario and portfolio
+        annual totals are summarised.
       </p>
       <p>
-        The active model is FAIR-QK-2.0 · schema 2.0.0 · calibration CAL-2.0. It reports expected annual loss,
+        The active model is FAIR-QK-2.0 · schema 2.5.0 · calibration CAL-3.4. It reports expected annual loss,
         posterior-predictive P10/P50/P90 annual totals, the chance of exceeding key thresholds, and an
         estimate-precision indicator for each scenario.
+      </p>
+      <p>
+        While the server calculates, the browser can use an opt-in NDJSON progress stream showing deterministic
+        weighted progress. The stream is part of the same stateless POST: it creates no job, queue, session,
+        stored progress or persistent result URL. A client that does not request streaming receives the ordinary
+        atomic JSON response.
+      </p>
+      <p>
+        Each scenario's event rate is a normalised factor of the shared posterior draw: the documented frequency
+        scale, the likelihood answer, the scenario weight, the draw's own log-space offset and the profile exposure
+        answer, divided by the same draw's answer-free neutral denominator. A likelihood or exposure answer
+        therefore changes its own scenario rate without redistributing loss across other scenarios. Neutral answers
+        reproduce the reference organisation rate; non-neutral answers deliberately move the portfolio total. An
+        Unknown likelihood answer widens the range without shifting the expected rate. Both primary and consequential loss components
+        are clipped at the documented bounds, and the response reports how many were clipped plus the number of
+        distinct posterior parameters used.
       </p>
 
       <h2>Why these five scenarios</h2>
@@ -164,28 +182,39 @@
         <li>A full FAIR analysis decomposes frequency and magnitude into many factors. This application uses a small fixed factor set and posterior reference classes.</li>
         <li>Only five scenarios are assessed; other material scenarios are outside the model.</li>
         <li>Scenario dependence is represented by shared posterior draws and a shared organisation attack rate. This is a documented structural dependence model, not an empirically estimated correlation matrix.</li>
-        <li>Each material event draws one total positive severity, split between primary and secondary loss by an uncertain allocation. The split is an elicitation assumption rather than two separately estimated severity models.</li>
+        <li>Each material event carries its whole primary loss, and a separate per-event draw decides whether a consequential (secondary) loss is added, with its own magnitude. The chance and the size of that consequential loss are elicitation assumptions rather than two empirically estimated severity models.</li>
         <li>Statutory fines, regulatory penalties and specific legal liabilities are explicitly out of scope.</li>
-        <li>Annual material-event counts are Poisson draws and per-event severities are summed. Zero-event years are zero-loss years, so the reported percentiles describe simulated annual totals.</li>
+        <li>Annual material-event counts are Poisson draws and per-event magnitudes are summed. Zero-event years are zero-loss years, so the reported percentiles describe simulated annual totals.</li>
         <li>The model does not capture all uncertainty about its own structure, distribution shapes, calibration, transportability or organisation-specific dependence.</li>
         <li>National reference evidence is not organisation-specific prospective validation. Scenario weights and questionnaire multipliers remain explicit elicitation assumptions.</li>
       </ul>
 
       <h2>How answers become posterior evidence</h2>
       <p>
-        The reference posterior supplies organisation-size attack prevalence, material-cost probability and
-        positive-severity distributions. A likelihood answer applies an uncertain frequency multiplier to that
-        scenario's share; an impact answer applies an uncertain severity multiplier. Organisation-profile answers
-        act as uncertain modifiers: exposure and maturity affect frequency or materiality, while disruption cost,
-        sensitive-information exposure and recovery capability affect severity.
+        The reference posterior supplies organisation-size attack prevalence and the probability that an event
+        carries a material cost. Primary loss is decomposed. The scenario impact answer is the effective number of
+        full-disruption days; multiplied by your daily disruption-cost anchor it forms the downtime component.
+        Response, investigation, containment, restoration and recovery work is estimated separately in QP10.
+        If secondary consequences occur, their cost is estimated separately in QP11. Unknown cost answers use
+        disclosed organisation-size fallbacks rather than hidden data. Heavy-tailed components are combined
+        mean-preservingly so high-end percentiles keep a realistic tail. The anchor enters linearly; a low-band answer expresses uncertainty about the daily cost rather than
+        shrinking every event cost toward a fixed reference value, and each scenario keeps its documented relative
+        duration scaling. Each material event
+        also carries an independent chance of a consequential (secondary) loss, with its own modelled cost, so
+        the primary and secondary components follow the FAIR decomposition. Organisation-profile
+        answers act as declared modifiers: exposure and maturity affect frequency or materiality, sensitive-information
+        exposure affects the chance of a consequential loss, and disruption cost and recovery capability affect loss magnitude.
+        The active posterior engine applies their central modes rather than sampling the legacy triangular ranges.
       </p>
       <p>
-        The likelihood question asks how often the scenario is attempted or contacted in a typical 12-month period,
+        The likelihood question asks how likely it is that the scenario would be attempted or contacted in a typical 12-month period,
         before considering whether your defences would stop it. Controls therefore enter through the maturity
-        modifier without being counted twice. An Unknown answer retains the reference posterior rather than
-        inventing a favourable or adverse extreme, and it reduces the estimate-precision rating. An optional
-        material-loss event count can be supplied; it updates the shared posterior through a Poisson likelihood
-        and is held in memory only.
+        modifier without being counted twice. An Unknown likelihood answer keeps the reference rate as its centre and
+        widens its dispersion in a mean-preserving form rather than inventing a favourable or adverse extreme; it also
+        reduces the estimate-precision rating. Optional incident evidence can be supplied: a material-loss count,
+        observation window, whether the count is confirmed or includes suspected events, and detection/reporting
+        maturity. It is sent with each calculation request, updates the shared posterior through a conservative
+        reliability-weighted Poisson power likelihood and is processed transiently without being persisted.
       </p>
 
       <h2>What "typical year" and "bad year (1 in 10)" mean</h2>
@@ -198,17 +227,31 @@
       <p>
         These are posterior-predictive intervals under the documented model. Because material-event counts are
         often zero and severity is heavy-tailed, P50 can be zero and the mean can exceed P90. A wide
-        typical-to-bad range is a statement about uncertainty in the inputs, evidence and assumptions — not a
-        confidence interval around a known true value and not a forecast for a particular organisation.
+        typical-to-bad range reflects both modelled event variability and uncertainty in the inputs, evidence and
+        assumptions — not a confidence interval around a known true value and not a forecast for a particular organisation.
       </p>
 
       <h2>What expected annual loss means</h2>
       <p>
-        Expected annual loss is the arithmetic mean of the simulated annual total losses for a scenario, including
-        zero-loss years. It is a long-run model mean, not the most likely outcome and not a forecast for the coming
+        Expected annual loss is the exact weighted-particle expectation of modelled annual loss, including
+        zero-loss years; the raw Monte Carlo mean is disclosed separately as a numerical check. It is a long-run model mean, not the most likely outcome and not a forecast for the coming
         year. The portfolio mean is the sum of scenario means, while portfolio percentiles are calculated from the
         year-by-year joint portfolio totals. That joint result depends on the documented shared-posterior dependence
         model and is not organisation-specific validation.
+      </p>
+
+      <h2>Sensitivity and input-quality review</h2>
+      <p>
+        The one-at-a-time sensitivity view recomputes exact weighted-particle expected loss while holding other
+        answers fixed. Invariant frequency allocations and magnitude moments are reused only within the request
+        when the changed input mathematically cannot affect them; the estimator remains exact. This is a model
+        sensitivity, not proof of a causal effect.
+      </p>
+      <p>
+        The result can also show cost-input review warnings when QP8, QP10, QP11 and the downtime answers look
+        internally inconsistent — for example when response cost is implausibly high or low relative to the
+        modelled downtime component. These heuristic prompts never reject an answer and never change the
+        calculation; they ask the user to check for omission or double-counting.
       </p>
 
       <h2>Versioning and evidence</h2>
@@ -216,8 +259,11 @@
         The model identifier, model version, schema version, calibration version, methodology version and evidence
         package version are shown on every result and report. Scenario definitions, questions, answer options and
         the read-only posterior package live outside the public web root and are version controlled. Activation
-        requires a hash-verified, non-synthetic package whose calibration report is validated. Historical 1.x
-        calculations retain their original model and methodology identifiers.
+        requires a hash-verified, non-synthetic package whose calibration report is validated. A
+        <a href="./evidence-atlas.json">machine-checkable evidence atlas</a> lists each source, its permitted and
+        prohibited uses, observation windows, populations, transportability limits and evidence-file hashes.
+        Because the questionnaire is zero-retention, historical calculations are not migrated or recomputed; any
+        report you printed keeps the identifiers shown at the time.
       </p>
 
       <h2>Your data and retention</h2>
@@ -225,8 +271,8 @@
         The QuickRisk questionnaire is zero-retention: your answers, the optional material-loss event count and
         calculated results are processed transiently to produce this assessment, and the application does not
         store them in a database, account, browser storage, cookie or application file. The optional event count
-        is held only in page memory, is excluded from saved reports, and no account or login is required. If you
-        close or refresh the page, the assessment cannot be recovered by the application.
+        is sent with each calculation request, is excluded from printable reports and Board Risk Packs, and no
+        account or login is required. If you close or refresh the page, the assessment cannot be recovered by the application.
       </p>
       <p>
         The optional QuickRisk Live overlay is separate. If you use it and explicitly save an assessment, the
@@ -251,7 +297,7 @@
 
       <h2>Important disclaimer</h2>
       <p>
-        FAIR QuickRisk is provided solely as a preliminary, informational and educational risk-estimation tool.
+        QuickRisk is provided solely as a preliminary, informational and educational risk-estimation tool.
         It is intended to provide an initial indication of potential cyber-risk exposure based on a limited
         number of user-supplied assumptions and a simplified, probabilistic methodology inspired by concepts
         from the FAIR risk-analysis model.
@@ -290,14 +336,14 @@
         records each source's permitted and prohibited uses:
       </p>
       <ul>
-        <li><a href="https://www.gov.uk/government/statistics/cyber-security-breaches-survey-20252026/cyber-security-breaches-survey-20252026">DSIT Cyber Security Breaches Survey 2025/2026</a> — organisation-size attack prevalence, material-cost probability and positive-cost severity quantiles.</li>
-        <li><a href="https://www.ibm.com/think/x-force/2025-cost-of-a-data-breach-navigating-ai">IBM Cost of a Data Breach Report 2025</a> — large-enterprise severity sensitivity only; its mean is not pooled with DSIT respondent quantiles.</li>
+        <li><a href="https://www.gov.uk/government/statistics/cyber-security-breaches-survey-20252026/cyber-security-breaches-survey-20252026">DSIT Cyber Security Breaches Survey 2025/2026</a> — organisation-size attack prevalence and material-cost probability; its positive-cost severity quantiles are retained as a sensitivity only and do not set the absolute per-event magnitude.</li>
+        <li><a href="https://www.ibm.com/think/x-force/2025-cost-of-a-data-breach-navigating-ai">IBM Cost of a Data Breach Report 2025</a> — large-enterprise severity sensitivity only, not used for absolute loss magnitude; its mean is not pooled with DSIT respondent quantiles.</li>
         <li><a href="https://www.verizon.com/business/resources/reports/dbir/">Verizon Data Breach Investigations Report 2026</a> — conditional scenario-composition context and sensitivity only; it is not an organisation-level annual frequency source.</li>
         <li><a href="https://www.ecb.europa.eu/stats/policy_and_exchange_rates/euro_reference_exchange_rates/html/index.en.html">European Central Bank euro reference rates</a> — 2025 currency-conversion provenance.</li>
         <li><a href="https://www.fairinstitute.org/">FAIR Institute — FAIR Standard (conceptual reference only)</a>.</li>
       </ul>
       <p>
-        Questionnaire multipliers, scenario weights, the primary/secondary allocation and the IBM distribution
+        Questionnaire multipliers, scenario weights, secondary-loss probability/scenario scaling and the IBM distribution
         shape are labelled as assumptions in the calibration package. The known validation gap — no independent
         organisation-level prospective loss dataset — is disclosed in every result response.
       </p>
@@ -306,7 +352,7 @@
     <footer>
       <div class="shell">
         <p>
-          FAIR QuickRisk is independently developed and is not endorsed by the FAIR Institute, ENISA, Verizon,
+          QuickRisk is independently developed and is not endorsed by the FAIR Institute, ENISA, Verizon,
           IBM or any regulator. <a href="./">Return to the assessment</a>.
         </p>
       </div>

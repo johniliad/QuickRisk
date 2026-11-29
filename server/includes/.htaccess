@@ -1,4 +1,4 @@
-# FAIR QuickRisk — includes directory.
+# QuickRisk — includes directory.
 #
 # This directory contains PHP includes and the deployment configuration. It must
 # never be reachable over HTTP. If the hosting provider ignores .htaccess, move

@@ -19,5 +19,26 @@
       "eurPerUnit": 0.8849690277343
     }
   ],
-  "note": "ECB series quotes units of foreign currency per euro. eurPerUnit is the reciprocal and is used only for evidence conversion, with exchange-rate uncertainty retained in calibration sensitivity."
+  "note": "ECB series quotes units of foreign currency per euro. eurPerUnit is the reciprocal and is used only for evidence conversion, with exchange-rate uncertainty retained in calibration sensitivity.",
+  "evidenceMetadata": {
+    "schemaVersion": "EM-1.0",
+    "samplingUnit": "currency-pair annual average",
+    "conditioningPopulation": "ECB euro foreign-exchange reference rates",
+    "weighting": "annual average of published daily reference rates",
+    "detectionBasis": "not incident evidence",
+    "employeeBandDefinition": "not applicable",
+    "observationWindow": "calendar year 2025",
+    "currency": "EUR reference with GBP and USD quote series",
+    "sourceLocators": [
+      {
+        "use": "currency conversion",
+        "locator": "ECB EXR.A.GBP.EUR.SP00.A and EXR.A.USD.EUR.SP00.A",
+        "machineReadable": true
+      }
+    ],
+    "transportabilityLimitations": [
+      "conversion timing uncertainty remains; rates are not loss evidence"
+    ],
+    "effectMeasurementBasis": "not a treatment-effect source"
+  }
 }

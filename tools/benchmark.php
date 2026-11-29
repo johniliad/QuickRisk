@@ -7,7 +7,7 @@ declare(strict_types=1);
  *
  * Usage: php tools/benchmark.php
  *
- * Benchmarks the documented production configuration (5 scenarios x 5,000 iterations)
+ * Benchmarks the documented production configuration (5 scenarios x the model default iteration count)
  * and a deliberately larger stress test (5 scenarios x 50,000 iterations). Reports wall
  * time, peak memory and per-request cost so that the host can be sized before launch.
  */
@@ -22,6 +22,7 @@ $model = QkModel::load($config);
  */
 $profile = [
     'QP1' => '50_250M',
+    'QP9' => 'MEDIUM_50_249',
     'QP2' => 'HIGH',
     'QP3' => 'SIGNIFICANT',
     'QP4' => 'SIGNIFICANT',
@@ -29,6 +30,8 @@ $profile = [
     'QP6' => 'MODERATE',
     'QP7' => 'MODERATE',
     'QP8' => '100_500K',
+    'QP10' => '50_250K',
+    'QP11' => '50_250K',
 ];
 
 $scenarioAnswers = [];
@@ -46,7 +49,7 @@ $payload = [
 ];
 
 printf(
-    "FAIR QuickRisk benchmark — model %s (%s)\n",
+    "QuickRisk benchmark — model %s (%s)\n",
     $model->modelId(),
     (string) $model->versionMeta()['calibrationVersion']
 );
@@ -61,8 +64,8 @@ $modelLoadMs = (microtime(true) - $modelLoadStart) * 1000;
 printf("Model file load (cold):        %8.2f ms\n\n", $modelLoadMs);
 
 foreach ([
-    'Production default (5,000 per scenario)' => 5000,
-    'Interactive maximum (10,000 per scenario)' => 10000,
+    'Reduced interactive check (5,000 per scenario)' => 5000,
+    'Production default (' . number_format($model->defaultIterations()) . ' per scenario)' => $model->defaultIterations(),
     'Stress test (50,000 per scenario)' => 50000,
 ] as $label => $iterations) {
     $startedAt = microtime(true);

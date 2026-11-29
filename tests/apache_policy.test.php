@@ -380,6 +380,31 @@ return [
         }
     },
 
+    'apache policy: the provenance-only evidence atlas is the one public JSON exception' => function (): void {
+        $root = qk_test_repository_root();
+        $htaccess = (string) file_get_contents($root . '/server/.htaccess');
+
+        assertContains(
+            '<FilesMatch "^(?!evidence-atlas\.json$).*\.(json|md|map|ts|tsx|jsx|lock|log|bak|sql|yml|yaml|ini|env|dist)$">',
+            $htaccess,
+            'The JSON denial must exclude only the generated public evidence atlas'
+        );
+        assertTrue(
+            is_file($root . '/frontend/public/evidence-atlas.json'),
+            'The public evidence-atlas.json copy must ship with the frontend'
+        );
+        assertContains(
+            'evidence-atlas.json',
+            (string) file_get_contents($root . '/frontend/public/methodology.html'),
+            'The public methodology page must link to the atlas it ships'
+        );
+        assertContains(
+            "\$path !== '/evidence-atlas.json'",
+            (string) file_get_contents($root . '/tools/local-router.php'),
+            'The development router must mirror the one public JSON exception'
+        );
+    },
+
     'apache policy: one renderer, used by both publishing paths, and no raw policy copy' => function (): void {
         $root = qk_test_repository_root();
         $renderer = (string) file_get_contents($root . '/tools/render-apache-policy.php');

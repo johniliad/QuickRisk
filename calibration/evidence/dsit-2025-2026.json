@@ -14,20 +14,55 @@
   "prevalence": {
     "definition": "Any cyber security breach or attack identified in the previous 12 months. This is not equivalent to a material financial loss event.",
     "classes": [
-      { "sizeClass": "micro", "estimate": 0.42, "base": 1154 },
-      { "sizeClass": "small", "estimate": 0.46, "base": 507 },
-      { "sizeClass": "medium", "estimate": 0.65, "base": 296 },
-      { "sizeClass": "large", "estimate": 0.69, "base": 155 },
-      { "sizeClass": "unknown", "estimate": 0.43, "base": 2112 }
+      {
+        "sizeClass": "micro",
+        "estimate": 0.42,
+        "base": 1154
+      },
+      {
+        "sizeClass": "small",
+        "estimate": 0.46,
+        "base": 507
+      },
+      {
+        "sizeClass": "medium",
+        "estimate": 0.65,
+        "base": 296
+      },
+      {
+        "sizeClass": "large",
+        "estimate": 0.69,
+        "base": 155
+      },
+      {
+        "sizeClass": "unknown",
+        "estimate": 0.43,
+        "base": 2112
+      }
     ]
   },
   "materialFinancialCost": {
     "definition": "Among organisations identifying a breach or attack, the share whose most disruptive breach had a non-zero perceived financial cost.",
     "derivation": "Non-zero-cost base divided by all-business base in Tables 4.2a and 4.1a. The bases are rounded published survey bases, not an exact respondent cross-tabulation.",
     "classes": [
-      { "sizeClass": "micro_small", "successes": 310, "trials": 680, "estimate": 0.4558823529 },
-      { "sizeClass": "medium_large", "successes": 164, "trials": 272, "estimate": 0.6029411765 },
-      { "sizeClass": "all", "successes": 474, "trials": 952, "estimate": 0.4978991597 }
+      {
+        "sizeClass": "micro_small",
+        "successes": 310,
+        "trials": 680,
+        "estimate": 0.4558823529
+      },
+      {
+        "sizeClass": "medium_large",
+        "successes": 164,
+        "trials": 272,
+        "estimate": 0.6029411765
+      },
+      {
+        "sizeClass": "all",
+        "successes": 474,
+        "trials": 952,
+        "estimate": 0.4978991597
+      }
     ],
     "negativeOutcome": {
       "estimate": 0.19,
@@ -41,33 +76,78 @@
       {
         "sizeClass": "micro_small",
         "quantiles": [
-          { "probability": 0.25, "value": 50 },
-          { "probability": 0.5, "value": 200 },
-          { "probability": 0.75, "value": 1000 },
-          { "probability": 0.9, "value": 4150 },
-          { "probability": 0.95, "value": 8300 }
+          {
+            "probability": 0.25,
+            "value": 50
+          },
+          {
+            "probability": 0.5,
+            "value": 200
+          },
+          {
+            "probability": 0.75,
+            "value": 1000
+          },
+          {
+            "probability": 0.9,
+            "value": 4150
+          },
+          {
+            "probability": 0.95,
+            "value": 8300
+          }
         ],
         "base": 310
       },
       {
         "sizeClass": "medium_large",
         "quantiles": [
-          { "probability": 0.25, "value": 100 },
-          { "probability": 0.5, "value": 300 },
-          { "probability": 0.75, "value": 1620 },
-          { "probability": 0.9, "value": 7300 },
-          { "probability": 0.95, "value": 28200 }
+          {
+            "probability": 0.25,
+            "value": 100
+          },
+          {
+            "probability": 0.5,
+            "value": 300
+          },
+          {
+            "probability": 0.75,
+            "value": 1620
+          },
+          {
+            "probability": 0.9,
+            "value": 7300
+          },
+          {
+            "probability": 0.95,
+            "value": 28200
+          }
         ],
         "base": 164
       },
       {
         "sizeClass": "all",
         "quantiles": [
-          { "probability": 0.25, "value": 50 },
-          { "probability": 0.5, "value": 200 },
-          { "probability": 0.75, "value": 1000 },
-          { "probability": 0.9, "value": 4800 },
-          { "probability": 0.95, "value": 10000 }
+          {
+            "probability": 0.25,
+            "value": 50
+          },
+          {
+            "probability": 0.5,
+            "value": 200
+          },
+          {
+            "probability": 0.75,
+            "value": 1000
+          },
+          {
+            "probability": 0.9,
+            "value": 4800
+          },
+          {
+            "probability": 0.95,
+            "value": 10000
+          }
         ],
         "base": 474
       }
@@ -96,5 +176,39 @@
     "treating the most disruptive incident cost as annual total loss",
     "mapping breach-type percentages directly to the five scenario annual rates",
     "claiming organisation-specific validation from a national survey"
-  ]
+  ],
+  "evidenceMetadata": {
+    "schemaVersion": "EM-1.0",
+    "samplingUnit": "organisation",
+    "conditioningPopulation": "UK businesses with at least one employee and an online presence; public-sector organisations and sole traders excluded",
+    "weighting": "survey-weighted by business size, sector and region; effective sample sizes reported by source",
+    "detectionBasis": "respondent-identified breach or attack in the previous 12 months",
+    "employeeBandDefinition": "UK survey size bands; QuickRisk employee classes are approximate mappings and are not exact revenue classes",
+    "observationWindow": "12 months preceding interview; fieldwork 2025-08/2025-12",
+    "currency": "GBP",
+    "sourceLocators": [
+      {
+        "use": "prevalence",
+        "locator": "published prevalence estimates by business size",
+        "machineReadable": false
+      },
+      {
+        "use": "material-cost probability",
+        "locator": "Tables 4.1a and 4.2a non-zero-cost bases",
+        "machineReadable": false
+      },
+      {
+        "use": "positive-cost severity quantiles",
+        "locator": "Table 4.2a perceived total cost distribution",
+        "machineReadable": false
+      }
+    ],
+    "transportabilityLimitations": [
+      "UK business population",
+      "breach identification depends on respondent awareness",
+      "most-disruptive incident cost is not annual aggregate loss",
+      "perceived cost is not audited financial loss"
+    ],
+    "effectMeasurementBasis": "not a treatment-effect source"
+  }
 }

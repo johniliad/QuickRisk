@@ -5,13 +5,14 @@
  * It is pure: no randomness, no clock, no network, no hidden state. The same input and
  * baseline always produce the same output. PHP and MySQL never reimplement it.
  *
- * Methodology (v1.0):
+ * Methodology (v1.1):
  *
- *   telemetry  = min(100, IOCs x 12 x confidence + stageScore + (velocity - 1) x 10)
+ *   raw telemetry = IOCs x 12 x confidence + stageScore + (velocity - 1) x 10
+ *   telemetry  = 100 x (1 - exp(-raw telemetry / 120))  (soft-capped)
  *   mitigation = (1 - EDR)(1 - network)(1 - identity)
  *   multiplier = clamp(1 + telemetry/100 x (4 x mitigation - 1), 0.20, 4.00)
  *   risk index = min(100, round(telemetry x mitigation))
- *   real-time  = baseline EAL x multiplier
+ *   overlay    = baseline annual EAL x 30/365 x multiplier
  */
 
 import {
@@ -20,10 +21,12 @@ import {
   MITIGATION_EFFECT,
   RISK_BANDS,
   SOC_LIMITS,
+  SHORT_HORIZON_DAYS,
   SOC_MULTIPLIER_MAX,
   SOC_MULTIPLIER_MIN,
   STAGE_SCORES,
   STAGE_ORDER,
+  TELEMETRY_SCALE,
   VELOCITY_WEIGHT,
   type CalculationTrace,
   type IncidentStage,
@@ -111,7 +114,7 @@ export function bandForRisk(risk: number): RiskBand {
 const roundMoney = (value: number): number => Math.round(value * 100) / 100;
 
 /**
- * Calculates the Real-Time Risk Index, the SOC Threat Multiplier and the real-time EAL
+ * Calculates the Real-Time Risk Index, the SOC Threat Multiplier and the 30-day exposure
  * overlay for one synthetic SOC state and one QuickRisk baseline.
  *
  * @throws SocInputError when the state is out of range
@@ -131,8 +134,9 @@ export function calculateRealTimeRisk(state: SOCInputState, baselineEal: number)
   const velocityContribution = (state.alertVelocity - 1) * VELOCITY_WEIGHT;
 
   const rawTelemetry = iocContribution + stageContribution + velocityContribution;
-  // The telemetry score is bounded to 0–100 so a large IOC count cannot exceed the index range.
-  const telemetryScore = clamp(rawTelemetry, 0, 100);
+  // Soft-capped telemetry: the score approaches 100 asymptotically, so a high IOC count or alert
+  // velocity remains discriminating even when the incident stage already contributes heavily.
+  const telemetryScore = clamp(100 * (1 - Math.exp(-Math.max(0, rawTelemetry) / TELEMETRY_SCALE)), 0, 100);
 
   const edrReduction = state.isEdrIsolated ? MITIGATION_EFFECT.edr : 0;
   const networkReduction = state.isNetworkBlocked ? MITIGATION_EFFECT.network : 0;
@@ -148,7 +152,11 @@ export function calculateRealTimeRisk(state: SOCInputState, baselineEal: number)
 
   const realTimeRisk = Math.min(100, Math.round(telemetryScore * mitigationFactor));
   const riskBand = bandForRisk(realTimeRisk);
-  const realTimeEal = roundMoney(baselineEal * socMultiplier);
+  const baselineShortHorizonExposure = roundMoney((baselineEal * SHORT_HORIZON_DAYS) / 365);
+  const shortHorizonExposure = roundMoney(baselineShortHorizonExposure * socMultiplier);
+  // Kept for persisted-record compatibility. Since methodology 1.1 this is a 30-day exposure
+  // overlay, not an annualised real-time EAL.
+  const realTimeEal = shortHorizonExposure;
 
   const trace: CalculationTrace = {
     iocCount: state.iocCount,
@@ -170,6 +178,9 @@ export function calculateRealTimeRisk(state: SOCInputState, baselineEal: number)
     realTimeRisk,
     riskBand,
     baselineEal,
+    baselineShortHorizonExposure,
+    shortHorizonExposure,
+    shortHorizonDays: SHORT_HORIZON_DAYS,
     realTimeEal,
   };
 
@@ -180,6 +191,9 @@ export function calculateRealTimeRisk(state: SOCInputState, baselineEal: number)
     realTimeRisk,
     riskBand,
     baselineEal,
+    baselineShortHorizonExposure,
+    shortHorizonExposure,
+    shortHorizonDays: SHORT_HORIZON_DAYS,
     realTimeEal,
     methodologyVersion: LIVE_METHODOLOGY_VERSION,
     trace,

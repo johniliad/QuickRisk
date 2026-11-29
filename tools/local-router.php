@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — development router for PHP's built-in web server.
+ * QuickRisk — development router for PHP's built-in web server.
  *
  * This file exists so the application can be run on a local machine without Apache.
  * It mirrors the deployed layout closely enough to be useful and, importantly, it
@@ -139,7 +139,10 @@ if ($basename !== '' && $basename[0] === '.') {
     return $deny(404, 'Not found');
 }
 
-if (preg_match('/\.(json|md|map|ts|tsx|jsx|lock|log|bak|sql|yml|yaml|ini|env|dist|htaccess)$/i', $basename) === 1) {
+if (
+    preg_match('/\.(json|md|map|ts|tsx|jsx|lock|log|bak|sql|yml|yaml|ini|env|dist|htaccess)$/i', $basename) === 1
+    && $path !== '/evidence-atlas.json'
+) {
     return $deny(404, 'Not found');
 }
 

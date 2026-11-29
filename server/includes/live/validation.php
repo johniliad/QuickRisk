@@ -46,6 +46,33 @@ function qk_live_number($value, string $label, float $minimum, float $maximum): 
 /**
  * @param mixed $value
  */
+function qk_live_optional_number($value, string $label, float $minimum, float $maximum): ?float
+{
+    return $value === null ? null : qk_live_number($value, $label, $minimum, $maximum);
+}
+
+/**
+ * @param mixed $value
+ */
+function qk_live_optional_int($value, string $label, int $minimum, int $maximum): ?int
+{
+    if ($value === null) {
+        return null;
+    }
+    if (!is_int($value) && !(is_float($value) && floor($value) === $value)) {
+        throw new QkLiveHttpError(422, 'VALIDATION_ERROR', $label . ' must be a whole number.');
+    }
+    $number = (int) $value;
+    if ($number < $minimum || $number > $maximum) {
+        throw new QkLiveHttpError(422, 'VALIDATION_ERROR', $label . ' is outside the accepted range.');
+    }
+
+    return $number;
+}
+
+/**
+ * @param mixed $value
+ */
 function qk_live_boolean($value, string $label): bool
 {
     if (!is_bool($value)) {
@@ -238,6 +265,9 @@ function qk_live_validate_assessment_payload(array $payload, array $liveConfig):
     if ($methodologyVersion !== (string) $result['methodologyVersion']) {
         throw new QkLiveHttpError(422, 'VALIDATION_ERROR', 'The methodology version does not match the risk result.');
     }
+    if ($methodologyVersion !== (string) ($liveConfig['methodologyVersion'] ?? '')) {
+        throw new QkLiveHttpError(422, 'VALIDATION_ERROR', 'The methodology version is not the version this server accepts.');
+    }
 
     qk_live_assert_timeline_matches_assessment(
         $timeline,
@@ -320,15 +350,46 @@ function qk_live_validate_risk_result($result): array
         throw new QkLiveHttpError(422, 'VALIDATION_ERROR', 'The calculation trace must be an object.');
     }
 
-    return [
+    $validated = [
         'telemetryScore' => qk_live_number($result['telemetryScore'] ?? null, 'The telemetry score', 0.0, 100.0),
         'mitigationFactor' => qk_live_number($result['mitigationFactor'] ?? null, 'The mitigation factor', 0.0, 1.0),
         'socMultiplier' => qk_live_number($result['socMultiplier'] ?? null, 'The SOC multiplier', 0.2, 4.0),
         'realTimeRisk' => $risk,
         'riskBand' => $band,
         'baselineEal' => qk_live_number($result['baselineEal'] ?? null, 'The baseline EAL', 0.0, 1.0e15),
-        'realTimeEal' => qk_live_number($result['realTimeEal'] ?? null, 'The real-time EAL', 0.0, 1.0e16),
+        'realTimeEal' => qk_live_number($result['realTimeEal'] ?? null, 'The 30-day exposure overlay', 0.0, 1.0e16),
         'methodologyVersion' => qk_live_text($result['methodologyVersion'] ?? null, 'The methodology version', 32, false),
         'trace' => $trace,
     ];
+
+    $baselineShortHorizonExposure = qk_live_optional_number(
+        $result['baselineShortHorizonExposure'] ?? null,
+        'The prorated baseline exposure',
+        0.0,
+        1.0e15
+    );
+    $shortHorizonExposure = qk_live_optional_number(
+        $result['shortHorizonExposure'] ?? null,
+        'The short-horizon exposure',
+        0.0,
+        1.0e16
+    );
+    $shortHorizonDays = qk_live_optional_int(
+        $result['shortHorizonDays'] ?? null,
+        'The short-horizon day count',
+        1,
+        365
+    );
+
+    if ($baselineShortHorizonExposure !== null) {
+        $validated['baselineShortHorizonExposure'] = $baselineShortHorizonExposure;
+    }
+    if ($shortHorizonExposure !== null) {
+        $validated['shortHorizonExposure'] = $shortHorizonExposure;
+    }
+    if ($shortHorizonDays !== null) {
+        $validated['shortHorizonDays'] = $shortHorizonDays;
+    }
+
+    return $validated;
 }

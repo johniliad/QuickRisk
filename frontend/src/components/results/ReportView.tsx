@@ -13,7 +13,7 @@ import { publicModel } from '@/model';
  *
  * Generated entirely in the browser from the current in-memory results: nothing is
  * uploaded, saved or retained, and no server-side PDF exists. The title remains
- * "Indicative FAIR QuickRisk Assessment" so that the document cannot be mistaken for a
+ * "Indicative QuickRisk Assessment" so that the document cannot be mistaken for a
  * certification or assurance report.
  */
 export function ReportView({ response, onBack }: { response: CalculationResponse; onBack: () => void }) {
@@ -49,7 +49,7 @@ export function ReportView({ response, onBack }: { response: CalculationResponse
           <p className="m-0 max-w-[48rem] text-small text-muted">
             Prepared {formatTimestamp(response.meta.calculatedAt)} UTC · {response.meta.modelId} (model{' '}
             {response.meta.modelVersion}, calibration {response.meta.calibrationVersion}) ·{' '}
-            {formatIterations(response.meta.iterations)} iterations per scenario.
+            {formatIterations(response.meta.iterations)} joint simulated years.
           </p>
           <p className="m-0 max-w-[48rem] text-micro text-muted">{reportLabels.generatedNote}</p>
           <p className="m-0 max-w-[48rem] text-micro text-muted">{reportLabels.prohibitedTitleNote}</p>
@@ -78,6 +78,19 @@ export function ReportView({ response, onBack }: { response: CalculationResponse
               <li key={reason.slice(0, 40)}>{reason}</li>
             ))}
           </ul>
+          {(response.portfolio.inputQualityWarnings?.length ?? 0) > 0 ? (
+            <div className="rounded-card border border-warning/30 bg-warning/5 p-3 text-small">
+              <p className="m-0 font-semibold text-heading">Cost-input review warnings</p>
+              <p className="m-0 text-muted">
+                Heuristic consistency checks only; the answers were not rejected and the calculation was not changed.
+              </p>
+              <ul className="m-0 grid gap-1 pl-5">
+                {response.portfolio.inputQualityWarnings?.map((warning) => (
+                  <li key={warning.code}>{warning.questionCodes.join(', ')}: {warning.message}</li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
         </section>
 
         <section className="qk-print-block grid gap-3" aria-labelledby="report-ranking">
@@ -258,14 +271,14 @@ export function ReportView({ response, onBack }: { response: CalculationResponse
               </>
             )}
             {response.meta.simulationSeed === undefined ? null : (
-              <li>Run seed: {response.meta.simulationSeed} (in memory only; not retained)</li>
+              <li>Run seed: {response.meta.simulationSeed} (disclosed for replay; not stored by the questionnaire)</li>
             )}
             <li>
-              Simulation: {formatIterations(response.meta.iterations)} iterations per scenario ×{' '}
-              {response.meta.scenarioCount} scenarios
+              Simulation: {formatIterations(response.meta.iterations)} joint simulated years;{' '}
+              {response.meta.scenarioCount} scenarios evaluated together
             </li>
             <li>Calculated: {formatTimestamp(response.meta.calculatedAt)} UTC</li>
-            <li>Retention mode: {response.meta.retentionMode} (no seed retained or disclosed)</li>
+            <li>Retention mode: {response.meta.retentionMode} (transient seed disclosed for replay; questionnaire does not store it)</li>
           </ul>
         </section>
 

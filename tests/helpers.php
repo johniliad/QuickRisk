@@ -3,12 +3,17 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — shared test helpers and fixtures.
+ * QuickRisk — shared test helpers and fixtures.
  */
 
 function qk_test_model(): QkModel
 {
-    return qk_load_model(qk_config());
+    static $model = null;
+    if (!$model instanceof QkModel) {
+        $model = qk_load_model(qk_config());
+    }
+
+    return $model;
 }
 
 /**
@@ -21,6 +26,8 @@ function qk_test_profile(array $overrides = []): array
 {
     $profile = [
         'QP1' => '50_250M',
+        // CAL-3.1: the reference class is selected by employee count, not revenue.
+        'QP9' => 'MEDIUM_50_249',
         'QP2' => 'HIGH',
         'QP3' => 'SIGNIFICANT',
         'QP4' => 'SIGNIFICANT',
@@ -28,6 +35,8 @@ function qk_test_profile(array $overrides = []): array
         'QP6' => 'MODERATE',
         'QP7' => 'MODERATE',
         'QP8' => '100_500K',
+    'QP10' => '50_250K',
+    'QP11' => '50_250K',
     ];
 
     return array_replace($profile, $overrides);
@@ -100,7 +109,51 @@ function qk_test_scenario_answers(string $likelihood = 'POSSIBLE', string $impac
  */
 function qk_test_calculate(array $payload, int $seed = 20261029, int $iterations = 5000): array
 {
-    return qk_handle_calculation(qk_config(), $payload, $iterations, $seed);
+    // Test-process memoisation of immutable calculation fixtures. The key contains the complete
+    // payload and numeric stream contract, so no test can observe another test's input. Responses
+    // are pure arrays and PHP copy-on-write prevents a test that edits its copy from mutating the
+    // cached fixture. This shortens the serial suite without reducing iteration counts or coverage.
+    static $cache = [];
+    $key = hash('sha256', qk_canonical_json($payload) . '|' . $seed . '|' . $iterations);
+    if (!array_key_exists($key, $cache)) {
+        $cache[$key] = qk_handle_calculation(qk_config(), $payload, $iterations, $seed);
+    }
+
+    return $cache[$key];
+}
+
+/**
+ * Copies the active inference package into a temporary directory and corrupts it, so the
+ * fail-closed contract can be exercised without touching the repository copy.
+ *
+ * @return array{0:QkModel,1:QkInferenceRepository,2:string}
+ */
+function qk_test_broken_inference(string $fallback): array
+{
+    $model = qk_test_model();
+    $source = $model->modelPath() . '/inference';
+    $target = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qk-inference-' . bin2hex(random_bytes(4));
+    mkdir($target, 0777, true);
+    foreach (glob($source . '/*.json') ?: [] as $file) {
+        copy($file, $target . DIRECTORY_SEPARATOR . basename($file));
+    }
+    file_put_contents($target . DIRECTORY_SEPARATOR . 'reference-classes.json', "\n");
+    $config = qk_config();
+    $config['inferencePath'] = $target;
+    $config['inferenceFallback'] = $fallback;
+
+    return [$model, QkInferenceRepository::load($config, $model), $target];
+}
+
+/** Removes a temporary inference package created by qk_test_broken_inference(). */
+function qk_test_cleanup_inference(string $directory): void
+{
+    foreach (glob($directory . '/*') ?: [] as $file) {
+        unlink($file);
+    }
+    if (is_dir($directory)) {
+        rmdir($directory);
+    }
 }
 
 /**

@@ -188,8 +188,8 @@ return [
         $factors = $overlapping['result']['factors']['byScenario']['S2'];
         $effects = $overlapping['result']['effects']['effects'];
 
-        // Treatments are combined in id order, so identity-monitoring keeps full coverage and
-        // privileged-mfa delivers only its independent share of the same mechanism group.
+        // Treatments are combined within their mechanism group: the largest simulated effect takes
+        // full credit and the other member delivers only its independent share.
         $first = (float) $effects['identity-monitoring']['frequency'];
         $second = (float) $effects['privileged-mfa']['frequency'];
         $independent = (1.0 - $first) * (1.0 - $second);
@@ -202,6 +202,17 @@ return [
         assertTrue(
             (float) $factors['frequencyFactor'] > $independent,
             'Overlapping treatments must never combine as if they were independent'
+        );
+        assertTrue(isset($factors['applied']), 'The public factors must disclose which treatments participated in the overlap');
+        $coverage = [];
+        foreach ((array) $factors['applied'] as $applied) {
+            $coverage[] = (float) $applied['coverage'];
+        }
+        assertTrue(in_array(0.65, $coverage, true), 'The same-group independent coverage assumption must be disclosed');
+        assertTrue(
+            array_key_exists('secondaryProbabilityMultiplierRequested', $factors)
+                && array_key_exists('secondaryMagnitudeMultiplierRequested', $factors),
+            'The component-level interaction result must disclose secondary levers separately'
         );
     },
 
@@ -429,7 +440,13 @@ return [
     'decision lab: break-even effectiveness is found by evaluating the model' => function (): void {
         $run = qk_decision_test_compare(['edr']);
         $treatments = [qk_decision_curated_treatment('edr')];
-        $appetite = ['annualLossLimit' => 600.0];
+
+        // Derive the appetite from the model's own baseline instead of a hard-coded currency
+        // amount: a fixed number silently encodes the model scale it was written against, and
+        // stops finding a break-even as soon as the loss magnitude changes.
+        $baselineEal = (float) $run['result']['baseline']['expectedAnnualLoss'];
+        assertGreaterThan(0.0, $baselineEal, 'The baseline must carry an expected annual loss');
+        $appetite = ['annualLossLimit' => $baselineEal * 0.9];
 
         $sensitivity = qk_decision_sensitivity(
             $run['vectors'],

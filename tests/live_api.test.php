@@ -42,8 +42,11 @@ function qk_live_test_result(array $overrides = []): array
         'realTimeRisk' => 100,
         'riskBand' => 'Critical',
         'baselineEal' => 125000.0,
-        'realTimeEal' => 500000.0,
-        'methodologyVersion' => '1.0',
+        'realTimeEal' => 41095.88,
+        'baselineShortHorizonExposure' => 10273.97,
+        'shortHorizonExposure' => 41095.88,
+        'shortHorizonDays' => 30,
+        'methodologyVersion' => '1.1',
         'trace' => [
             'stage' => $state['incidentStage'],
             'iocContribution' => 57.6,
@@ -65,7 +68,7 @@ function qk_live_test_payload(array $overrides = []): array
         'scenarioId' => 'S1',
         'scenarioName' => 'Ransomware',
         'baselineEal' => 125000.0,
-        'baselineSource' => ['modelId' => 'FAIR-QK-2.0', 'modelVersion' => '2.0.0'],
+        'baselineSource' => ['modelId' => 'FAIR-QK-2.0', 'modelVersion' => '2.5.0'],
         'inputState' => $state,
         'riskResult' => $result,
         'timeline' => [
@@ -77,7 +80,7 @@ function qk_live_test_payload(array $overrides = []): array
                 'result' => $result,
             ],
         ],
-        'methodologyVersion' => '1.0',
+        'methodologyVersion' => '1.1',
     ], $overrides);
 }
 
@@ -135,7 +138,7 @@ function qk_live_test_config(): array
 
 function qk_live_test_repository(): QkLiveArrayRepository
 {
-    return new QkLiveArrayRepository(qk_live_test_scenarios(), ['1.0']);
+    return new QkLiveArrayRepository(qk_live_test_scenarios(), ['1.1']);
 }
 
 /** A same-origin request context. */
@@ -187,7 +190,7 @@ return [
             'The session cookie must be an opaque random token'
         );
         assertTrue($result['cookie']['expiresAt'] > time(), 'The session must expire in the future');
-        assertSame('1.0', qk_live_config($config)['methodologyVersion'], 'The methodology version must be declared');
+        assertSame('1.1', qk_live_config($config)['methodologyVersion'], 'The methodology version must be declared');
     },
 
     'live: an existing session is reused and its CSRF token is rotated' => function (): void {
@@ -226,7 +229,7 @@ return [
         assertSame('Ransomware rehearsal', $detail['title'], 'The title must be stored');
         assertSame(100, $detail['realTimeRisk'], 'The stored risk index must be returned unchanged');
         assertSame('Critical', $detail['riskBand'], 'The stored band must be returned unchanged');
-        assertSame(500000.0, $detail['realTimeEal'], 'The stored real-time EAL must be returned unchanged');
+        assertSame(41095.88, $detail['realTimeEal'], 'The stored 30-day exposure must be returned unchanged');
         assertSame(1, count($detail['timeline']), 'The timeline must be persisted');
         assertSame('FAIR-QK-2.0', $detail['baselineModelId'], 'The baseline model must be recorded');
 
@@ -236,6 +239,29 @@ return [
         $other = qk_live_test_session($repository, $config, qk_live_test_server(['REMOTE_ADDR' => '198.51.100.25']));
         $otherList = qk_live_handle_list_assessments($server, $config, $repository, $other['cookies']);
         assertSame(0, count($otherList['payload']['data']), 'History must never list another session assessment');
+    },
+
+    'live: short-horizon metadata is validated and preserved without recalculation' => function (): void {
+        $validated = qk_live_validate_risk_result(qk_live_test_result([
+            'baselineShortHorizonExposure' => 10273.97,
+            'shortHorizonExposure' => 41095.88,
+            'shortHorizonDays' => 30,
+        ]));
+
+        assertSame(10273.97, $validated['baselineShortHorizonExposure'], 'The prorated baseline must be preserved');
+        assertSame(41095.88, $validated['shortHorizonExposure'], 'The short-horizon overlay must be preserved');
+        assertSame(30, $validated['shortHorizonDays'], 'The short-horizon length must be preserved');
+
+        assertThrows(
+            static fn () => qk_live_validate_risk_result(qk_live_test_result(['baselineShortHorizonExposure' => -1.0])),
+            QkLiveHttpError::class,
+            'A negative prorated baseline must be rejected'
+        );
+        assertThrows(
+            static fn () => qk_live_validate_risk_result(qk_live_test_result(['shortHorizonDays' => 0])),
+            QkLiveHttpError::class,
+            'A zero-day horizon must be rejected'
+        );
     },
 
     'live: one session cannot read, update, archive or share another session assessment' => function (): void {
@@ -398,7 +424,8 @@ return [
             'socMultiplier' => 0.2,
             'realTimeRisk' => 5,
             'riskBand' => 'Low',
-            'realTimeEal' => 25000.0,
+            'realTimeEal' => 2054.79,
+            'shortHorizonExposure' => 2054.79,
         ]);
 
         $updated = qk_live_handle_update_assessment(
@@ -439,14 +466,14 @@ return [
                 'eventType' => 'STATE_RECORDED',
                 'label' => 'Detection',
                 'state' => qk_live_test_state(['incidentStage' => 'triage', 'iocCount' => 2]),
-                'result' => qk_live_test_result(['realTimeRisk' => 40, 'riskBand' => 'Medium', 'socMultiplier' => 2.0, 'realTimeEal' => 250000.0]),
+                'result' => qk_live_test_result(['realTimeRisk' => 40, 'riskBand' => 'Medium', 'socMultiplier' => 2.0, 'realTimeEal' => 20547.94, 'shortHorizonExposure' => 20547.94]),
             ],
             [
                 'offsetMs' => 60000,
                 'eventType' => 'STATE_RECORDED',
                 'label' => 'Containment',
                 'state' => qk_live_test_state(['isEdrIsolated' => true]),
-                'result' => qk_live_test_result(['realTimeRisk' => 25, 'riskBand' => 'Medium', 'socMultiplier' => 1.75, 'realTimeEal' => 218750.0]),
+                'result' => qk_live_test_result(['realTimeRisk' => 25, 'riskBand' => 'Medium', 'socMultiplier' => 1.75, 'realTimeEal' => 17979.45, 'shortHorizonExposure' => 17979.45]),
             ],
         ];
 

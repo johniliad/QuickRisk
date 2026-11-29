@@ -44,6 +44,24 @@ return [
         assertSame(5, $result['payload']['meta']['scenarioCount'], 'Five scenarios must be returned');
     },
 
+    'endpoint: the default seed is deterministic and input-bound' => function (): void {
+        $config = qk_config();
+        $model = qk_load_model($config);
+        $inference = qk_load_inference($config, $model);
+        $validated = QkValidation::validatePayload($model, qk_test_payload(qk_test_profile()));
+
+        $first = qk_deterministic_seed($validated, $model, $inference, $config, 1000);
+        $repeat = qk_deterministic_seed($validated, $model, $inference, $config, 1000);
+        $changedInput = QkValidation::validatePayload($model, qk_test_payload(qk_test_profile(['QP8' => '25_100K'])));
+        $changed = qk_deterministic_seed($changedInput, $model, $inference, $config, 1000);
+        $changedIterations = qk_deterministic_seed($validated, $model, $inference, $config, 5000);
+
+        assertSame($first, $repeat, 'The same validated input and package must select the same default seed');
+        assertNotSame($first, $changed, 'A changed answer must select a different deterministic seed');
+        assertNotSame($first, $changedIterations, 'A changed iteration count must select a different deterministic seed');
+        assertTrue($first >= 1 && $first <= 2147483646, 'The derived seed must stay inside the MT19937 seed domain');
+    },
+
     'endpoint: the response carries no persisted seed or assessment identifier' => function (): void {
         $result = qk_dispatch_calculation(qk_config(), qk_test_server(), qk_test_body(), 1000);
         $encoded = (string) json_encode($result['payload']);
@@ -175,7 +193,13 @@ return [
             'rateLimit' => [
                 'enabled' => true,
                 'backend' => 'memory',
-                'windowSeconds' => 300,
+                // The limiter keys its counter on floor(time() / windowSeconds). With a 300 s
+                // window the counter resets whenever a wall-clock window boundary falls between
+                // the first and the third request of this test, so the third request was
+                // intermittently allowed (observed as a flaky failure in a full suite run).
+                // A one-day window makes that boundary practically unreachable while leaving the
+                // counter semantics, the backend and the assertions unchanged.
+                'windowSeconds' => 86400,
                 'maxRequestsPerWindow' => 2,
             ],
         ]);
@@ -213,4 +237,31 @@ return [
             assertNotContains($needle, $encoded, 'The error response must not contain ' . $needle);
         }
     },
+
+    'endpoint: concurrency slots reject a third simultaneous calculation' => function (): void {
+        $directory = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'qk-concurrency-test-' . getmypid();
+        $config = array_replace_recursive(qk_config(), [
+            'rateLimit' => [
+                'enabled' => true,
+                'maxConcurrentPerClient' => 2,
+                'storePath' => $directory,
+                'clientHashSalt' => 'test-only-concurrency-salt',
+            ],
+        ]);
+        $client = '203.0.113.10';
+        $first = QkRateLimiter::acquireConcurrency($config, $client);
+        $second = QkRateLimiter::acquireConcurrency($config, $client);
+        $rejected = false;
+        try {
+            QkRateLimiter::acquireConcurrency($config, $client);
+        } catch (QkRequestException $exception) {
+            $rejected = $exception->errorCode() === 'RATE_LIMITED' && $exception->httpStatus() === 429;
+        }
+        QkRateLimiter::releaseConcurrency($first);
+        QkRateLimiter::releaseConcurrency($second);
+        assertTrue($rejected, 'The third concurrent calculation from the same client must be rejected');
+        $third = QkRateLimiter::acquireConcurrency($config, $client);
+        QkRateLimiter::releaseConcurrency($third);
+    },
+
 ];

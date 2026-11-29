@@ -23,7 +23,7 @@ final class QkValidationException extends RuntimeException
 }
 
 /**
- * FAIR QuickRisk — server-side payload validation.
+ * QuickRisk — server-side payload validation.
  *
  * PHP validates the complete payload independently of the browser. Unknown fields
  * are rejected rather than ignored, so an attempt to smuggle an assessment
@@ -45,7 +45,14 @@ final class QkValidation
     private const ALLOWED_DISCLAIMER = ['acknowledged', 'version'];
     private const ALLOWED_ANSWER = ['questionCode', 'optionCode'];
     private const ALLOWED_SCENARIO_ANSWER = ['scenarioCode', 'answers'];
-    private const ALLOWED_EVIDENCE = ['materialLossEventCount'];
+    private const ALLOWED_EVIDENCE = [
+        'materialLossEventCount',
+        'observationWindowYears',
+        'incidentCountBasis',
+        'detectionMaturity',
+    ];
+    private const ALLOWED_COUNT_BASIS = ['confirmed-material-loss', 'suspected-or-incomplete'];
+    private const ALLOWED_DETECTION_MATURITY = ['limited', 'moderate', 'mature', 'unknown'];
 
     /**
      * @param array<string,mixed> $payload
@@ -89,12 +96,12 @@ final class QkValidation
 
     /**
      * @param mixed $value
-     * @return array{materialLossEventCount:int|null}
+     * @return array{materialLossEventCount:int|null,observationWindowYears:float,incidentCountBasis:string,detectionMaturity:string}
      */
     private static function validateOrganisationEvidence($value): array
     {
         if ($value === null) {
-            return ['materialLossEventCount' => null];
+            return self::defaultOrganisationEvidence();
         }
         if (!is_array($value) || array_is_list($value)) {
             throw new QkValidationException(
@@ -110,13 +117,24 @@ final class QkValidation
                 );
             }
         }
-        if (!array_key_exists('materialLossEventCount', $value)) {
-            return ['materialLossEventCount' => null];
+        $basis = $value['incidentCountBasis'] ?? 'confirmed-material-loss';
+        if (!is_string($basis) || !in_array($basis, self::ALLOWED_COUNT_BASIS, true)) {
+            throw new QkValidationException(
+                'ORGANISATION_EVIDENCE_INVALID',
+                'The incident-count basis must say whether the count is confirmed or suspected/incomplete.'
+            );
+        }
+        $maturity = $value['detectionMaturity'] ?? 'unknown';
+        if (!is_string($maturity) || !in_array($maturity, self::ALLOWED_DETECTION_MATURITY, true)) {
+            throw new QkValidationException(
+                'ORGANISATION_EVIDENCE_INVALID',
+                'The detection maturity value is not part of the assessment schema.'
+            );
+        }
+        if (!array_key_exists('materialLossEventCount', $value) || $value['materialLossEventCount'] === null) {
+            return self::defaultOrganisationEvidence();
         }
         $count = $value['materialLossEventCount'];
-        if ($count === null) {
-            return ['materialLossEventCount' => null];
-        }
         if (!is_int($count) || $count < 0 || $count > 1000) {
             throw new QkValidationException(
                 'ORGANISATION_EVIDENCE_INVALID',
@@ -124,7 +142,41 @@ final class QkValidation
             );
         }
 
-        return ['materialLossEventCount' => $count];
+        return [
+            'materialLossEventCount' => $count,
+            'observationWindowYears' => self::validateObservationWindow($value),
+            'incidentCountBasis' => $basis,
+            'detectionMaturity' => $maturity,
+        ];
+    }
+
+    /** @return array{materialLossEventCount:null,observationWindowYears:float,incidentCountBasis:string,detectionMaturity:string} */
+    private static function defaultOrganisationEvidence(): array
+    {
+        return [
+            'materialLossEventCount' => null,
+            'observationWindowYears' => 1.0,
+            'incidentCountBasis' => 'confirmed-material-loss',
+            'detectionMaturity' => 'unknown',
+        ];
+    }
+
+
+    /** @param array<string,mixed> $evidence */
+    private static function validateObservationWindow(array $evidence): float
+    {
+        if (!array_key_exists('observationWindowYears', $evidence) || $evidence['observationWindowYears'] === null) {
+            return 1.0;
+        }
+        $window = $evidence['observationWindowYears'];
+        if (!is_numeric($window) || !is_finite((float) $window) || (float) $window < 0.25 || (float) $window > 5.0) {
+            throw new QkValidationException(
+                'ORGANISATION_EVIDENCE_INVALID',
+                'The evidence observation window must be between 0.25 and 5 years.'
+            );
+        }
+
+        return (float) $window;
     }
 
     /**

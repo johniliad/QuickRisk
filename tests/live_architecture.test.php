@@ -71,7 +71,7 @@ return [
 
         $config = qk_live_config(qk_config());
         assertSame('', (string) $config['database']['password'], 'No database password may be committed');
-        assertSame('1.0', (string) $config['methodologyVersion'], 'The methodology version must be 1.0');
+        assertSame('1.1', (string) $config['methodologyVersion'], 'The methodology version must be 1.1');
         assertTrue((int) $config['sessionTtlDays'] > 0, 'The session lifetime must be configurable and positive');
     },
 

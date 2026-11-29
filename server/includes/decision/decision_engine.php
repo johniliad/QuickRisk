@@ -115,6 +115,24 @@ function qk_decision_portfolio_metrics(array $vectors, array $kappa, array $thre
             ? (float) ($factor['kappa'] ?? 1.0)
             : (float) $factor;
         $losses = $scenario['losses'];
+        // A short or long vector is a shape error, not a modelling result. Filling a missing year
+        // with zero turned a malformed request into an apparently favourable portfolio (audit D-17).
+        if (count((array) $losses) !== $iterations) {
+            throw new InvalidArgumentException(sprintf(
+                'Scenario %s must contain one loss per simulated year: expected %d, received %d.',
+                $code,
+                $iterations,
+                count((array) $losses)
+            ));
+        }
+        if ($lossSeries !== null && count($lossSeries) !== $iterations) {
+            throw new InvalidArgumentException(sprintf(
+                'The paired loss series for %s must contain one value per simulated year: expected %d, received %d.',
+                $code,
+                $iterations,
+                count($lossSeries)
+            ));
+        }
         $sum = 0.0;
         for ($index = 0; $index < $iterations; $index++) {
             $value = $lossSeries !== null
@@ -198,8 +216,9 @@ function qk_decision_appetite_criteria(?array $appetite): array
  * Criteria that may be used to select a treatment portfolio.
  *
  * Only expected annual loss is additive across scenarios and therefore comparable for every
- * candidate without a joint-dependence model. High-end loss and exceedance probabilities remain
- * available for the exact selected/recommended comparison, but they must not drive the optimizer.
+ * candidate without relying on high-end joint-tail behaviour. High-end loss and exceedance
+ * probabilities remain available for the exact selected/recommended comparison, but they must not
+ * drive the optimizer because they are sensitive to joint-dependence assumptions.
  *
  * @param array<string,mixed>|null $appetite
  * @return array<int,array<string,mixed>>
@@ -801,23 +820,27 @@ function qk_decision_sensitivity(
     $evaluate = static function (float $scale) use ($vectors, $treatments, $realised, $criteria, $config, $thresholds): array {
         $scaled = [];
         foreach ($realised['effects'] as $id => $effect) {
-            $scaled[$id] = [
-                'frequency' => $effect['frequency'] === null ? null : min(0.99, (float) $effect['frequency'] * $scale),
-                'magnitude' => $effect['magnitude'] === null ? null : min(0.99, (float) $effect['magnitude'] * $scale),
-            ];
+            $scaled[$id] = [];
+            foreach (qk_decision_component_levers() as $lever) {
+                $scaled[$id][$lever] = ($effect[$lever] ?? null) === null
+                    ? null
+                    : min(0.99, (float) $effect[$lever] * $scale);
+            }
+            // Preserve the legacy alias for older consumers; it is exactly primaryMagnitude.
+            $scaled[$id]['magnitude'] = $scaled[$id]['primaryMagnitude'];
         }
         $scaledPackage = $realised;
         $scaledPackage['effects'] = $scaled;
         $scaledPackage['series'] = [];
         foreach ($realised['series'] ?? [] as $id => $series) {
-            $scaledPackage['series'][$id] = [
-                'frequency' => $series['frequency'] === null
+            $scaledSeries = [];
+            foreach (qk_decision_component_levers() as $lever) {
+                $scaledSeries[$lever] = ($series[$lever] ?? null) === null
                     ? null
-                    : array_map(static fn ($value): float => min(0.99, (float) $value * $scale), $series['frequency']),
-                'magnitude' => $series['magnitude'] === null
-                    ? null
-                    : array_map(static fn ($value): float => min(0.99, (float) $value * $scale), $series['magnitude']),
-            ];
+                    : array_map(static fn ($value): float => min(0.99, (float) $value * $scale), $series[$lever]);
+            }
+            $scaledSeries['magnitude'] = $scaledSeries['primaryMagnitude'];
+            $scaledPackage['series'][$id] = $scaledSeries;
         }
         $factors = qk_decision_scenario_factors($vectors, $treatments, $scaledPackage, $config);
         $kappa = [];

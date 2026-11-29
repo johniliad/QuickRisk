@@ -31,5 +31,30 @@
     "Only the average is used; no median or quantile is claimed from the source.",
     "The distribution shape and sigma are assumptions and must remain sensitivity-labelled.",
     "The 2025 edition is used alone; headline values from different editions are not treated as independent observations."
-  ]
+  ],
+  "evidenceMetadata": {
+    "schemaVersion": "EM-1.0",
+    "samplingUnit": "organisation breach case",
+    "conditioningPopulation": "600 organisations researched by Ponemon Institute; global and predominantly larger organisations",
+    "weighting": "not a random probability sample of UK businesses; source weighting not used as organisation prevalence",
+    "detectionBasis": "organisations able to identify and measure a data breach",
+    "employeeBandDefinition": "not reported in a form that maps exactly to QuickRisk employee classes",
+    "observationWindow": "breach cost measurement period as defined by source report",
+    "currency": "USD converted to EUR using the separate ECB reference source",
+    "sourceLocators": [
+      {
+        "use": "mean breach cost sensitivity",
+        "locator": "Cost of a Data Breach Report 2025 headline average cost",
+        "machineReadable": false
+      }
+    ],
+    "transportabilityLimitations": [
+      "case-based selection",
+      "larger-organisation bias",
+      "mean-only cost evidence",
+      "not a frequency source",
+      "not organisation-level annual loss"
+    ],
+    "effectMeasurementBasis": "not a treatment-effect source"
+  }
 }

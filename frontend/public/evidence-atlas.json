@@ -1,0 +1,425 @@
+{
+  "schemaVersion": "EA-1.0",
+  "generatedFrom": {
+    "evidencePackageVersion": "EVID-QK-2.1.0",
+    "evidenceGeneratedAt": "2026-11-24T00:00:00Z",
+    "modelId": "FAIR-QK-2.0",
+    "modelVersion": "2.5.0",
+    "calibrationVersion": "CAL-3.4",
+    "inferencePackageVersion": "PINF-QK-3.4.0",
+    "algorithmVersion": "QKE-2.5.0",
+    "reviewedAt": "2026-11-24T00:00:00Z"
+  },
+  "purpose": "Public machine-checkable evidence provenance and transportability atlas. It identifies what each source may and may not inform; it is not validation of organisation-specific predictions.",
+  "validation": {
+    "status": "reference-fit-checks-passed",
+    "validationClaim": "reference-fit-checks-passed",
+    "validationScope": [
+      "lognormal positive-severity quantile calibration",
+      "temporal holdout of organisation-size attack prevalence",
+      "source-role and prohibited-use enforcement",
+      "joint-draw structural validation at load time"
+    ],
+    "organisationPredictiveValidity": "unassessed-no-prospective-outcome-data",
+    "productionMagnitudeChainValidated": false,
+    "knownValidationGap": "No independent organisation-level prospective loss dataset is available; national aggregate evidence cannot validate individual organisations."
+  },
+  "activationPolicy": {
+    "allowSynthetic": false,
+    "requireValidationReport": true,
+    "requireNonEmptySourceRoles": true
+  },
+  "sources": [
+    {
+      "id": "dsit-csbs-2025-2026",
+      "publisher": "UK Department for Science, Innovation and Technology and Home Office",
+      "title": "Cyber Security Breaches Survey 2025/2026",
+      "url": "https://www.gov.uk/government/statistics/cyber-security-breaches-survey-20252026/cyber-security-breaches-survey-20252026",
+      "evidenceFile": "calibration/evidence/dsit-2025-2026.json",
+      "evidenceFileSha256": "f6f1a349a8179a366b0c60239f4cf7f2b5ff4933e7ef3879c6164053938fdd11",
+      "role": "frequency, materiality and ordinary-severity reference",
+      "classification": "externally-evidenced",
+      "permittedUses": [
+        "organisation-size prevalence prior",
+        "material-financial-cost probability prior",
+        "positive-cost severity quantile prior",
+        "validation of reference-class predictions against later consistent survey waves"
+      ],
+      "prohibitedUses": [
+        "treating any breach or attack as a material loss event",
+        "treating the most disruptive incident cost as annual total loss",
+        "mapping breach-type percentages directly to the five scenario annual rates",
+        "claiming organisation-specific validation from a national survey"
+      ],
+      "useDeclarationBasis": "explicit-evidence-file",
+      "limitations": [
+        "Only identified and reported breaches are observed; hidden, unreported and unmonitored events are omitted.",
+        "Costs are perceived and mainly cover the most disruptive incident, not all annual losses.",
+        "The non-zero-cost ratio is derived from rounded published bases rather than an exact cross-tabulation.",
+        "The survey is UK-specific and excludes sole traders and most public-sector organisations.",
+        "Detection and reporting practices vary by organisation size; lower small-organisation prevalence may partly reflect weaker detection.",
+        "Table bases include unweighted counts; model effective sample size must account for survey weighting and transportability."
+      ],
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "organisation",
+        "conditioningPopulation": "UK businesses with at least one employee and an online presence; public-sector organisations and sole traders excluded",
+        "weighting": "survey-weighted by business size, sector and region; effective sample sizes reported by source",
+        "detectionBasis": "respondent-identified breach or attack in the previous 12 months",
+        "employeeBandDefinition": "UK survey size bands; QuickRisk employee classes are approximate mappings and are not exact revenue classes",
+        "observationWindow": "12 months preceding interview; fieldwork 2025-08/2025-12",
+        "currency": "GBP",
+        "sourceLocators": [
+          {
+            "use": "prevalence",
+            "locator": "published prevalence estimates by business size",
+            "machineReadable": false
+          },
+          {
+            "use": "material-cost probability",
+            "locator": "Tables 4.1a and 4.2a non-zero-cost bases",
+            "machineReadable": false
+          },
+          {
+            "use": "positive-cost severity quantiles",
+            "locator": "Table 4.2a perceived total cost distribution",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "UK business population",
+          "breach identification depends on respondent awareness",
+          "most-disruptive incident cost is not annual aggregate loss",
+          "perceived cost is not audited financial loss"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      },
+      "machineReadableLocatorCount": 0,
+      "locatorCount": 3
+    },
+    {
+      "id": "ibm-cost-of-a-data-breach-2025",
+      "publisher": "IBM Security and Ponemon Institute",
+      "title": "Cost of a Data Breach Report 2025",
+      "url": "https://www.ibm.com/think/x-force/2025-cost-of-a-data-breach-navigating-ai",
+      "evidenceFile": "calibration/evidence/ibm-2025.json",
+      "evidenceFileSha256": "ac25de43b86ed40fd252c372cd7aebb0677cbf7d0efe2aa3d671aee725a6286b",
+      "role": "large-enterprise severity sensitivity",
+      "classification": "externally-evidenced mean; weak-prior distribution shape",
+      "permittedUses": [
+        "large-enterprise positive-severity sensitivity",
+        "tail-severity sensitivity against DSIT reference classes"
+      ],
+      "prohibitedUses": [
+        "applying the average to every organisation",
+        "pooling the average directly with DSIT respondent-level quantiles as though populations were identical",
+        "treating average breach cost as annual expected loss or annual total loss",
+        "reported-breach frequency estimation"
+      ],
+      "useDeclarationBasis": "explicit-evidence-file",
+      "limitations": [
+        "The sample is not representative of all UK businesses.",
+        "Sample selection favours organisations able to measure large breach costs.",
+        "Only the average is used; no median or quantile is claimed from the source.",
+        "The distribution shape and sigma are assumptions and must remain sensitivity-labelled.",
+        "The 2025 edition is used alone; headline values from different editions are not treated as independent observations."
+      ],
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "organisation breach case",
+        "conditioningPopulation": "600 organisations researched by Ponemon Institute; global and predominantly larger organisations",
+        "weighting": "not a random probability sample of UK businesses; source weighting not used as organisation prevalence",
+        "detectionBasis": "organisations able to identify and measure a data breach",
+        "employeeBandDefinition": "not reported in a form that maps exactly to QuickRisk employee classes",
+        "observationWindow": "breach cost measurement period as defined by source report",
+        "currency": "USD converted to EUR using the separate ECB reference source",
+        "sourceLocators": [
+          {
+            "use": "mean breach cost sensitivity",
+            "locator": "Cost of a Data Breach Report 2025 headline average cost",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "case-based selection",
+          "larger-organisation bias",
+          "mean-only cost evidence",
+          "not a frequency source",
+          "not organisation-level annual loss"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      },
+      "machineReadableLocatorCount": 0,
+      "locatorCount": 1
+    },
+    {
+      "id": "verizon-dbir-2026",
+      "publisher": "Verizon Business",
+      "title": "2026 Data Breach Investigations Report",
+      "url": "https://www.verizon.com/business/resources/reports/dbir/",
+      "evidenceFile": "calibration/evidence/dbir-2026.json",
+      "evidenceFileSha256": "a709643da5687584640ac64f49d998783c853a4e5ff9e535a74e5410a32a4ad1",
+      "role": "scenario-composition sensitivity only; no activated frequency parameters",
+      "classification": "contextual and sensitivity-only",
+      "permittedUses": [
+        "conditional scenario-composition sensitivity only"
+      ],
+      "prohibitedUses": [
+        "annual organisation-level breach frequency"
+      ],
+      "useDeclarationBasis": "explicit-evidence-file",
+      "limitations": [
+        "Case-based denominators are not organisation exposure denominators.",
+        "Contributor selection and reporting practices are not a random sample of all organisations.",
+        "Headline percentages may describe breaches among analysed cases, not organisations experiencing an event in a year.",
+        "Scenario mappings to the QuickRisk five-scenario taxonomy are not one-to-one.",
+        "No scenario weight is activated from this source until an explicit table and mapping are transcribed."
+      ],
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "analysed incident or breach case",
+        "conditioningPopulation": "cases contributed by participating organisations; not an organisation exposure sample",
+        "weighting": "not probability-weighted to organisations at risk",
+        "detectionBasis": "cases detected and contributed to DBIR participants",
+        "employeeBandDefinition": "not available in a form mapping to QuickRisk employee classes",
+        "observationWindow": "2024-11-01/2025-10-31",
+        "currency": "not used",
+        "sourceLocators": [
+          {
+            "use": "scenario-composition context",
+            "locator": "DBIR incident-pattern narratives and figures; no exact activated numeric proportions",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "case denominator is not organisation-year denominator",
+          "contributor selection is not random",
+          "QuickRisk scenarios are not one-to-one DBIR patterns"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      },
+      "machineReadableLocatorCount": 0,
+      "locatorCount": 1
+    },
+    {
+      "id": "ecb-annual-reference-rates-2025",
+      "publisher": "European Central Bank",
+      "title": "ECB euro foreign exchange reference rates, annual averages 2025",
+      "url": "https://data-api.ecb.europa.eu/service/data/EXR/",
+      "evidenceFile": "calibration/evidence/fx-2025.json",
+      "evidenceFileSha256": "5ad89e7ede59b0d9bddc659b22371a9d38b5ba73ea448d0ab32c43fe267a961a",
+      "role": "currency conversion provenance",
+      "classification": "externally-evidenced",
+      "permittedUses": [
+        "currency conversion provenance"
+      ],
+      "prohibitedUses": [],
+      "useDeclarationBasis": "manifest-role-derived",
+      "limitations": [],
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "currency-pair annual average",
+        "conditioningPopulation": "ECB euro foreign-exchange reference rates",
+        "weighting": "annual average of published daily reference rates",
+        "detectionBasis": "not incident evidence",
+        "employeeBandDefinition": "not applicable",
+        "observationWindow": "calendar year 2025",
+        "currency": "EUR reference with GBP and USD quote series",
+        "sourceLocators": [
+          {
+            "use": "currency conversion",
+            "locator": "ECB EXR.A.GBP.EUR.SP00.A and EXR.A.USD.EUR.SP00.A",
+            "machineReadable": true
+          }
+        ],
+        "transportabilityLimitations": [
+          "conversion timing uncertainty remains; rates are not loss evidence"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      },
+      "machineReadableLocatorCount": 1,
+      "locatorCount": 1
+    },
+    {
+      "id": "dsit-csbs-2024-2025-holdout",
+      "publisher": "UK Department for Science, Innovation and Technology",
+      "title": "Cyber Security Breaches Survey 2025",
+      "url": "https://www.gov.uk/government/statistics/cyber-security-breaches-survey-2025/cyber-security-breaches-survey-2025",
+      "evidenceFile": "calibration/evidence/dsit-2024-2025-holdout.json",
+      "evidenceFileSha256": "71889feba726906eeb3692f0587edd8bb780d7068f3f250cb59bf411296f2ebf",
+      "role": "prior-wave prevalence holdout only",
+      "classification": "externally-evidenced",
+      "permittedUses": [
+        "prior-wave prevalence holdout only"
+      ],
+      "prohibitedUses": [],
+      "useDeclarationBasis": "manifest-role-derived",
+      "limitations": [],
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "organisation",
+        "conditioningPopulation": "UK businesses in the prior survey wave",
+        "weighting": "survey-weighted by business size, sector and region",
+        "detectionBasis": "respondent-identified breach or attack in previous 12 months",
+        "employeeBandDefinition": "prior-wave survey employee-size bands mapped approximately to QuickRisk classes",
+        "observationWindow": "12 months preceding the 2024/2025 survey fieldwork",
+        "currency": "not used for activation in this source",
+        "sourceLocators": [
+          {
+            "use": "prevalence holdout",
+            "locator": "Cyber Security Breaches Survey 2025 prevalence estimates by size",
+            "machineReadable": false
+          }
+        ],
+        "transportabilityLimitations": [
+          "different survey wave and cost wording",
+          "used only as a temporal prevalence holdout"
+        ],
+        "effectMeasurementBasis": "not a treatment-effect source"
+      },
+      "machineReadableLocatorCount": 0,
+      "locatorCount": 1
+    },
+    {
+      "id": "quickrisk-treatment-priors",
+      "publisher": null,
+      "title": null,
+      "url": null,
+      "evidenceFile": "calibration/evidence/treatment-priors.json",
+      "evidenceFileSha256": "d9ae60b1057c89201adba30cd3932b61abb5b3cbd875fe978fb57b42955390e7",
+      "role": "curated treatment effect priors",
+      "classification": "elicitation-assumption-only",
+      "permittedUses": [
+        "curated treatment effect priors"
+      ],
+      "prohibitedUses": [],
+      "useDeclarationBasis": "manifest-role-derived",
+      "limitations": [],
+      "evidenceMetadata": {
+        "schemaVersion": "EM-1.0",
+        "samplingUnit": "elicited treatment effect range",
+        "conditioningPopulation": "QuickRisk five-scenario application assumptions; no organisation sample",
+        "weighting": "none; equal status for curated expert-style assumptions until replaced by measured evidence",
+        "detectionBasis": "not applicable",
+        "employeeBandDefinition": "not applicable",
+        "observationWindow": "not applicable",
+        "currency": "not applicable",
+        "sourceLocators": [
+          {
+            "use": "treatment effect prior",
+            "locator": "treatment-priors.json min/mostLikely/max fields",
+            "machineReadable": true
+          }
+        ],
+        "transportabilityLimitations": [
+          "no measured treatment-effect sample",
+          "effects are percentage reductions relative to untreated model components",
+          "mechanism coverage and implementation quality assumptions may not transport to a particular organisation"
+        ],
+        "effectMeasurementBasis": "three-point elicitation assumption; not measured efficacy"
+      },
+      "machineReadableLocatorCount": 1,
+      "locatorCount": 1
+    }
+  ],
+  "transportabilityRegister": [
+    {
+      "sourceId": "dsit-csbs-2025-2026",
+      "limitation": "UK business population"
+    },
+    {
+      "sourceId": "dsit-csbs-2025-2026",
+      "limitation": "breach identification depends on respondent awareness"
+    },
+    {
+      "sourceId": "dsit-csbs-2025-2026",
+      "limitation": "most-disruptive incident cost is not annual aggregate loss"
+    },
+    {
+      "sourceId": "dsit-csbs-2025-2026",
+      "limitation": "perceived cost is not audited financial loss"
+    },
+    {
+      "sourceId": "ibm-cost-of-a-data-breach-2025",
+      "limitation": "case-based selection"
+    },
+    {
+      "sourceId": "ibm-cost-of-a-data-breach-2025",
+      "limitation": "larger-organisation bias"
+    },
+    {
+      "sourceId": "ibm-cost-of-a-data-breach-2025",
+      "limitation": "mean-only cost evidence"
+    },
+    {
+      "sourceId": "ibm-cost-of-a-data-breach-2025",
+      "limitation": "not a frequency source"
+    },
+    {
+      "sourceId": "ibm-cost-of-a-data-breach-2025",
+      "limitation": "not organisation-level annual loss"
+    },
+    {
+      "sourceId": "verizon-dbir-2026",
+      "limitation": "case denominator is not organisation-year denominator"
+    },
+    {
+      "sourceId": "verizon-dbir-2026",
+      "limitation": "contributor selection is not random"
+    },
+    {
+      "sourceId": "verizon-dbir-2026",
+      "limitation": "QuickRisk scenarios are not one-to-one DBIR patterns"
+    },
+    {
+      "sourceId": "ecb-annual-reference-rates-2025",
+      "limitation": "conversion timing uncertainty remains; rates are not loss evidence"
+    },
+    {
+      "sourceId": "dsit-csbs-2024-2025-holdout",
+      "limitation": "different survey wave and cost wording"
+    },
+    {
+      "sourceId": "dsit-csbs-2024-2025-holdout",
+      "limitation": "used only as a temporal prevalence holdout"
+    },
+    {
+      "sourceId": "quickrisk-treatment-priors",
+      "limitation": "no measured treatment-effect sample"
+    },
+    {
+      "sourceId": "quickrisk-treatment-priors",
+      "limitation": "effects are percentage reductions relative to untreated model components"
+    },
+    {
+      "sourceId": "quickrisk-treatment-priors",
+      "limitation": "mechanism coverage and implementation quality assumptions may not transport to a particular organisation"
+    }
+  ],
+  "machineChecks": {
+    "metadataSchema": "EM-1.0",
+    "requiredMetadataFields": [
+      "schemaVersion",
+      "samplingUnit",
+      "conditioningPopulation",
+      "weighting",
+      "detectionBasis",
+      "employeeBandDefinition",
+      "observationWindow",
+      "currency",
+      "sourceLocators",
+      "transportabilityLimitations",
+      "effectMeasurementBasis"
+    ],
+    "sourceCount": 6,
+    "sourcesWithCompleteRequiredMetadata": 6,
+    "metadataComplete": true,
+    "missing": []
+  },
+  "integrity": {
+    "algorithm": "SHA-256",
+    "canonicalisation": "json-sort_keys-compact-separators-ascii",
+    "hashBasis": "atlas-payload-excluding-integrity",
+    "canonicalPayloadSha256": "a8dd1cac326fe24fbdcb97f8aae7352c159b0d4eaaa56db889da82ba4034a03c"
+  }
+}

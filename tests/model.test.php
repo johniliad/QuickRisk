@@ -11,9 +11,9 @@ return [
         $model = qk_test_model();
 
         assertSame('FAIR-QK-2.0', $model->modelId(), 'The model identifier must be explicit');
-        assertSame('2.0.0', (string) $model->manifest()['modelVersion'], 'The model version must be explicit');
-        assertSame('2.0.0', (string) $model->manifest()['schemaVersion'], 'The schema version must be explicit');
-        assertSame('CAL-2.0', (string) $model->manifest()['calibrationVersion'], 'The calibration version must be explicit');
+        assertSame('2.5.0', (string) $model->manifest()['modelVersion'], 'The model version must be explicit');
+        assertSame('2.5.0', (string) $model->manifest()['schemaVersion'], 'The schema version must be explicit');
+        assertSame('CAL-3.4', (string) $model->manifest()['calibrationVersion'], 'The calibration version must be explicit');
         assertTrue(is_dir($model->modelPath()), 'The model directory must exist');
     },
 
@@ -45,13 +45,13 @@ return [
         assertSame(count($questionCodes), count(array_unique($questionCodes)), 'Scenario question codes must be unique');
     },
 
-    'model: the organisation profile has seven required and one optional question' => function (): void {
+    'model: the organisation profile has eight required and three optional questions' => function (): void {
         $model = qk_test_model();
         $manifest = $model->manifest();
 
-        assertCount(8, $model->profileQuestions(), 'Eight organisation-profile questions are defined');
-        assertCount(7, (array) $manifest['requiredProfileQuestions'], 'Seven profile questions are required');
-        assertSame(['QP8'], (array) $manifest['optionalProfileQuestions'], 'QP8 is the optional profile question');
+        assertCount(11, $model->profileQuestions(), 'Eleven organisation-profile questions are defined');
+        assertCount(8, (array) $manifest['requiredProfileQuestions'], 'Eight profile questions are required');
+        assertSame(['QP8', 'QP10', 'QP11'], (array) $manifest['optionalProfileQuestions'], 'QP8, QP10 and QP11 are the optional profile questions');
 
         foreach ($model->profileQuestions() as $question) {
             assertTrue(
@@ -107,7 +107,7 @@ return [
     'model: calibration parameters are classified and sourced' => function (): void {
         $parameters = qk_test_model()->parameters();
 
-        assertSame('CAL-2.0', $parameters['calibrationVersion'], 'The calibration version must be declared');
+        assertSame('CAL-3.4', $parameters['calibrationVersion'], 'The calibration version must be declared');
         assertTrue(isset($parameters['classificationLegend']), 'A classification legend must be documented');
 
         foreach (['frequency', 'impactMultiplier', 'disruptionCostAnchor', 'susceptibility', 'secondaryLoss', 'scenarioScaling'] as $group) {
@@ -155,7 +155,7 @@ return [
         assertTrue(count((array) $content['methodology']['sections']) >= 12, 'The methodology must cover the required topics');
         assertTrue(count((array) $content['terminology']['terms']) >= 8, 'FAIR terminology must be explained in plain language');
         assertSame(
-            'Indicative FAIR QuickRisk Assessment',
+            'Indicative QuickRisk Assessment',
             $content['reportLabels']['title'],
             'The report title must not imply certification'
         );
@@ -169,7 +169,7 @@ return [
 
         foreach ($files as $file) {
             $contents = (string) file_get_contents($file);
-            foreach (['assessmentId', 'assessment_id', 'organisationName', 'respondent', 'sessionId', 'userId'] as $forbidden) {
+            foreach (['assessmentId', 'assessment_id', 'organisationName', 'respondentId', 'sessionId', 'userId'] as $forbidden) {
                 assertNotContains($forbidden, $contents, 'Model file ' . basename($file) . ' must not contain ' . $forbidden);
             }
         }

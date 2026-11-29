@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — simplified FAIR-informed risk engine.
+ * QuickRisk — simplified risk engine inspired by FAIR.
  *
  * Conceptual chain implemented per Monte Carlo iteration:
  *
@@ -70,7 +70,8 @@ final class FairEngine
                 (float) $scaling['frequencyScale'],
                 $frequencyModifiers['multiplier'],
                 $frequencyModifiers['widen'],
-                $clamps['threatEventFrequency'],
+                $clamps['threatEventFrequency']
+,
                 $cap
             )
             : self::triangularInput(
@@ -81,7 +82,8 @@ final class FairEngine
                     ),
                     $frequencyModifiers['multiplier'],
                     $frequencyModifiers['widen'],
-                    $clamps['threatEventFrequency'],
+                    $clamps['threatEventFrequency']
+,
                     $cap
                 )
             );
@@ -99,7 +101,8 @@ final class FairEngine
                 (array) $scaling['susceptibility'],
                 $susceptibilityModifiers['multiplier'],
                 $susceptibilityModifiers['widen'],
-                $clamps['susceptibility'],
+                $clamps['susceptibility']
+,
                     $cap
             )
         );
@@ -122,7 +125,8 @@ final class FairEngine
                     (array) $parameters['disruptionCostAnchor']['fallback'],
                     $fallbackModifiers['multiplier'],
                     $fallbackModifiers['widen'],
-                    $clamps['lossMagnitude'],
+                    $clamps['lossMagnitude']
+,
                     $cap
                 )
             );
@@ -138,12 +142,19 @@ final class FairEngine
             QkModifiers::TARGET_PRIMARY_LOSS,
             $unknown
         );
+        // CAL-2.6: the anchor before the primary-loss modifiers. Secondary loss is a separate FAIR
+        // factor (SLEF x SLM) and must not inherit QP2/QP6, which describe primary consequence only.
+        // Keeping the pristine anchor also stops a primary-only answer from moving the modelled
+        // consequential loss (measured before this change: QP2 LOW -> EXTREME moved the secondary
+        // lognormal mu from 12.038 to 13.019).
+        $baseAnchorRange = $anchorRange;
         $anchorRange = self::triangularInput(
             self::applyRange(
                 $anchorRange,
                 $lossMagnitudeModifiers['multiplier'],
                 $lossMagnitudeModifiers['widen'],
-                $clamps['lossMagnitude'],
+                $clamps['lossMagnitude']
+,
                     $cap
             )
         );
@@ -157,7 +168,8 @@ final class FairEngine
                 (float) $scaling['impactScale'],
                 1.0,
                 1.0,
-                $clamps['impactMultiplier'],
+                $clamps['impactMultiplier']
+,
                 $cap
             )
             : self::triangularInput(
@@ -168,7 +180,8 @@ final class FairEngine
                     ),
                     1.0,
                     1.0,
-                    $clamps['impactMultiplier'],
+                    $clamps['impactMultiplier']
+,
                     $cap
                 )
             );
@@ -193,7 +206,8 @@ final class FairEngine
                 (array) $scaling['secondaryLossProbability'],
                 $secondaryProbabilityModifiers['multiplier'],
                 $secondaryProbabilityModifiers['widen'] * $secondaryWiden,
-                $clamps['secondaryLossProbability'],
+                $clamps['secondaryLossProbability']
+,
                     $cap
             )
         );
@@ -203,16 +217,67 @@ final class FairEngine
                 (array) $scaling['secondaryLossMultiplier'],
                 1.0,
                 1.0,
-                $clamps['impactMultiplier'],
+                $clamps['impactMultiplier']
+,
                     $cap
             )
         );
 
+        // CAL-3.4 concrete decomposition: impact is a disruption-duration answer, so the
+        // anchor x duration product is only the downtime component. Response/recovery cost is
+        // elicited separately in QP10; secondary consequence cost is elicited separately in QP11.
+        // Unknown cost answers use the documented organisation-size heuristic fallbacks.
+        $responseCostRange = self::triangularInput(
+            self::applyRange(
+                self::incidentCostRange($parameters, $profileAnswers, 'responseRecoveryCost'),
+                $lossMagnitudeModifiers['multiplier'],
+                $lossMagnitudeModifiers['widen'],
+                $clamps['lossMagnitude'],
+                $cap
+            )
+        );
+        $secondaryConsequenceRange = self::triangularInput(
+            self::incidentCostRange($parameters, $profileAnswers, 'secondaryConsequenceCost')
+        );
+        $downtimeRange = QkModifiers::multiplyRanges($anchorRange, $impactRange, $clamps['lossMagnitude']);
         $primaryLossRange = self::triangularInput(
-            QkModifiers::multiplyRanges($anchorRange, $impactRange, $clamps['lossMagnitude'])
+            self::applyRange(
+                [
+                    'min' => (float) $downtimeRange['min'] + (float) $responseCostRange['min'],
+                    'mode' => (float) $downtimeRange['mode'] + (float) $responseCostRange['mode'],
+                    'max' => (float) $downtimeRange['max'] + (float) $responseCostRange['max'],
+                ],
+                1.0,
+                1.0,
+                $clamps['lossMagnitude'],
+                $cap
+            )
         );
         $secondaryLossRange = self::triangularInput(
-            QkModifiers::multiplyRanges($anchorRange, $secondaryMultiplierRange, $clamps['lossMagnitude'])
+            QkModifiers::multiplyRanges($secondaryConsequenceRange, $secondaryMultiplierRange, $clamps['lossMagnitude'])
+        );
+        $downtimeLognormal = self::buildLognormalProduct($anchorRange, $impactRange, 0.0);
+        $responseLognormal = QkDistributions::triangularToLognormalParameters(
+            (float) $responseCostRange['min'],
+            (float) $responseCostRange['mode'],
+            (float) $responseCostRange['max']
+        );
+        $primarySum = QkDistributions::sumIndependentLognormals(
+            (float) $downtimeLognormal['mu'],
+            (float) $downtimeLognormal['sigma'],
+            (float) $responseLognormal['mu'],
+            (float) $responseLognormal['sigma']
+        );
+        $primaryFloor = (float) ($parameters['sampling']['lossMagnitudeSigmaFloor'] ?? 0.0);
+        $primaryBounded = QkDistributions::applySigmaFloor(
+            (float) $primarySum['mu'],
+            min(3.0, (float) $primarySum['sigma']),
+            $primaryFloor
+        );
+        $secondaryLognormal = self::buildLognormalProduct(
+            $secondaryConsequenceRange,
+            $secondaryMultiplierRange,
+            (float) ($parameters['sampling']['lossMagnitudeSigmaFloor'] ?? 0.0)
         );
 
         return [
@@ -225,19 +290,39 @@ final class FairEngine
                 'secondaryLossProbability' => $secondaryProbabilityRange,
                 'secondaryLossMagnitude' => $secondaryLossRange,
                 'secondaryLossMultiplier' => $secondaryMultiplierRange,
-                // Lognormal moment-matched to the triangular products above, so loss
-                // magnitudes are sampled with heavy right tails while the central
-                // estimate (and the analytic expectation) stay unchanged.
-                'primaryLossMagnitudeLognormal' => self::buildLognormalProduct($anchorRange, $impactRange),
-                'secondaryLossMagnitudeLognormal' => self::buildLognormalProduct($anchorRange, $secondaryMultiplierRange),
+                // Lognormal moment-matched to the exact product moments of the triangular ranges
+                // above (CAL-2.3: the previous mode-matched product biased the mean low by
+                // mode/mean of the second factor), with the documented severity sigma floor.
+                'primaryLossMagnitudeLognormal' => ['mu' => $primaryBounded['mu'], 'sigma' => $primaryBounded['sigma']],
+                'secondaryLossMagnitudeLognormal' => $secondaryLognormal,
+                'responseRecoveryCost' => $responseCostRange,
+                'secondaryConsequenceCost' => $secondaryConsequenceRange,
+                // The anchor before primary-loss modifiers, exposed so the analytic expectation and
+                // the Decision Lab magnitude factor use the same basis as the sampler (CAL-2.6).
+                'baseAnchor' => $baseAnchorRange,
+                // The declared severity sigma floor, so the analytic expectation rebuilds exactly the
+                // lognormal the sampler draws instead of reading a stale precomputed product.
+                'sigmaFloor' => (float) ($parameters['sampling']['lossMagnitudeSigmaFloor'] ?? 0.0),
                 // Per-iteration relative uncertainty for distribution-valued modifiers. The base
                 // ranges above already carry the mode multiplier; these chains add only the
                 // sampled deviation around that mode so the central estimate is preserved.
                 'modifierRelative' => [
                     'frequency' => self::relativeChain($frequencyModifiers['applied']),
                     'susceptibility' => self::relativeChain($susceptibilityModifiers['applied']),
-                    'primaryLoss' => self::relativeChain(array_merge($anchorModifiers, $lossMagnitudeModifiers['applied'])),
+                    // $anchorModifiers already contains $lossMagnitudeModifiers['applied'] (merged
+                    // above). Merging them a second time here sampled every QP2/QP6 modifier twice
+                    // and squared its effect, so the chain is built from the merged list only.
+                    'primaryLoss' => self::relativeChain($anchorModifiers),
                     'secondaryProbability' => self::relativeChain($secondaryProbabilityModifiers['applied']),
+                    // The secondary magnitude used to reuse the primary loss factor, which applied
+                    // QP2/QP6 to consequential loss as well. It now has its own (empty) chain.
+                    'secondaryMagnitude' => self::relativeChain([]),
+                ],
+                // Relative-modifier sampling may not push susceptibility out of its documented
+                // clamp, so the clamp travels with the sampled inputs.
+                'susceptibilityClamp' => [
+                    'min' => (float) ($clamps['susceptibility']['min'] ?? 0.005),
+                    'max' => (float) ($clamps['susceptibility']['max'] ?? 0.99),
                 ],
             ],
             'appliedModifiers' => array_merge(
@@ -321,7 +406,8 @@ final class FairEngine
                 self::scaleRange((array) $bands[$optionCode], $scale),
                 $multiplier,
                 $widen,
-                $clamp,
+                $clamp
+,
                 $meanShiftCap
             );
 
@@ -373,13 +459,21 @@ final class FairEngine
     {
         // Sample per-iteration calibration uncertainty for distribution-valued modifiers.
         $modifierRelative = (array) ($ranges['modifierRelative'] ?? []);
+        $susceptibilityClamp = (array) ($ranges['susceptibilityClamp'] ?? ['min' => 0.005, 'max' => 0.99]);
         $frequencyFactor = self::sampleRelativeChain($rng, (array) ($modifierRelative['frequency'] ?? []));
         $susceptibilityFactor = self::sampleRelativeChain($rng, (array) ($modifierRelative['susceptibility'] ?? []));
         $primaryLossFactor = self::sampleRelativeChain($rng, (array) ($modifierRelative['primaryLoss'] ?? []));
+        $secondaryMagnitudeFactor = self::sampleRelativeChain($rng, (array) ($modifierRelative['secondaryMagnitude'] ?? []));
         $secondaryProbabilityFactor = self::sampleRelativeChain($rng, (array) ($modifierRelative['secondaryProbability'] ?? []));
 
-        $tef = self::sampleInput($rng, $ranges['threatEventFrequency']) * $frequencyFactor;
-        $susceptibility = self::sampleInput($rng, $ranges['susceptibility']) * $susceptibilityFactor;
+        $tef = max(0.0, self::sampleInput($rng, $ranges['threatEventFrequency']) * $frequencyFactor);
+        // Control effectiveness is a probability: a distribution-valued modifier may not push it
+        // above one or below its documented floor.
+        $susceptibility = QkDistributions::clamp(
+            self::sampleInput($rng, $ranges['susceptibility']) * $susceptibilityFactor,
+            (float) $susceptibilityClamp['min'],
+            (float) $susceptibilityClamp['max']
+        );
         $lossEventFrequency = $tef * $susceptibility;
 
         $anchor = self::sampleInput($rng, $ranges['lossMagnitudeAnchor']);
@@ -418,7 +512,7 @@ final class FairEngine
                     $lossClamp
                 );
             }
-            $secondaryLoss = self::clampLossComponent($secondaryLoss * $primaryLossFactor, $lossClamp);
+            $secondaryLoss = self::clampLossComponent($secondaryLoss * $secondaryMagnitudeFactor, $lossClamp);
         }
 
         $lossMagnitude = $primaryLoss + $secondaryLoss;
@@ -451,34 +545,65 @@ final class FairEngine
      * Moment-matches the product of two independent triangular ranges to a
      * lognormal (mu, sigma), so loss magnitudes can be sampled with heavy tails.
      *
+     * CAL-2.3: the product is matched on its exact mean and variance
+     * (E[AB] = E[A]E[B]; Var(AB) = Var(A)Var(B) + Var(A)E[B]² + Var(B)E[A]²), so the central
+     * estimate is no longer biased low by mode/mean of the second factor. The documented
+     * severity sigma floor is applied so the modelled tail cannot be narrower than the model
+     * declares.
+     *
      * @param array<string,mixed> $left
      * @param array<string,mixed> $right
      * @return array{mu:float,sigma:float}
      */
-    private static function buildLognormalProduct(array $left, array $right): array
+    /**
+     * Direct incident-cost answer range, or its documented QP1-size fallback when unknown.
+     *
+     * @param array<string,mixed> $parameters
+     * @param array<string,string> $profileAnswers
+     * @return array{min:float,mode:float,max:float}
+     */
+    private static function incidentCostRange(array $parameters, array $profileAnswers, string $component): array
     {
-        $leftLn = QkDistributions::triangularToLognormalParameters(
+        $definition = (array) ($parameters['incidentCostComponents'][$component] ?? []);
+        $questionCode = (string) ($definition['questionCode'] ?? '');
+        $answer = (string) ($profileAnswers[$questionCode] ?? 'UNKNOWN');
+        $bands = (array) ($definition['bands'] ?? []);
+        $band = $bands[$answer] ?? null;
+        if (!is_array($band)) {
+            $size = (string) ($profileAnswers['QP1'] ?? 'UNKNOWN');
+            $fallbacks = (array) ($definition['fallbackByOrganisationSize'] ?? []);
+            $band = (array) ($fallbacks[$size] ?? $fallbacks['UNKNOWN'] ?? ['min' => 1000.0, 'mode' => 50000.0, 'max' => 500000.0]);
+        }
+        $minimum = max(1.0, (float) ($band['min'] ?? 1000.0));
+        $mode = max($minimum, (float) ($band['mode'] ?? $minimum));
+        $maximum = max($mode, (float) ($band['max'] ?? $mode));
+
+        return ['min' => $minimum, 'mode' => $mode, 'max' => $maximum];
+    }
+
+    private static function buildLognormalProduct(array $left, array $right, float $sigmaFloor = 0.0): array
+    {
+        $product = QkDistributions::triangularProductToLognormalParameters(
             (float) $left['min'],
             (float) $left['mode'],
-            (float) $left['max']
-        );
-        $rightMode = max(1.0e-9, (float) $right['mode']);
-        $rightVariance = QkDistributions::triangularVariance(
+            (float) $left['max'],
             (float) $right['min'],
             (float) $right['mode'],
             (float) $right['max']
         );
-        $sigma = sqrt(max(0.0, $leftLn['sigma'] * $leftLn['sigma']
-            + $rightVariance / ($rightMode * $rightMode)));
-        $mu = $leftLn['mu'] + log($rightMode);
+        $mu = $product['mu'];
+        $sigma = $product['sigma'];
         if (!is_finite($mu)) {
             $mu = 0.0;
         }
         if (!is_finite($sigma) || $sigma <= 0.0) {
             $sigma = 0.01;
         }
+        $floor = is_finite($sigmaFloor) && $sigmaFloor > 0.0 ? $sigmaFloor : 0.0;
+        // Mean-preserving: raising sigma would otherwise lift the lognormal mean.
+        $bounded = QkDistributions::applySigmaFloor($mu, min(3.0, $sigma), $floor);
 
-        return ['mu' => $mu, 'sigma' => min(3.0, $sigma)];
+        return ['mu' => $bounded['mu'], 'sigma' => $bounded['sigma']];
     }
 
     /**
@@ -1151,8 +1276,13 @@ final class FairEngine
             'max' => (float) ($clamps['lossMagnitude']['max'] ?? 500000000.0),
         ];
 
-        $tef = self::inputMean($ranges['threatEventFrequency']);
-        $susceptibility = self::inputMean($ranges['susceptibility']);
+        // CAL-2.6: the same relative modifier chains the simulator samples, so the analytic and
+        // simulated expectations describe one model rather than two.
+        $relative = (array) ($ranges['modifierRelative'] ?? []);
+        $tef = self::inputMean($ranges['threatEventFrequency'])
+            * self::relativeChainMean((array) ($relative['frequency'] ?? []));
+        $susceptibility = self::inputMean($ranges['susceptibility'])
+            * self::relativeChainMean((array) ($relative['susceptibility'] ?? []));
         $value = $tef * $susceptibility * self::expectedLossMagnitude($ranges, $lossClamp);
 
         return is_finite($value) ? $value : 0.0;
@@ -1166,20 +1296,102 @@ final class FairEngine
      */
     public static function expectedLossMagnitude(array $ranges, array $clamp): float
     {
-        $primary = self::expectedClampedProduct(
-            $ranges['lossMagnitudeAnchor'],
-            $ranges['impactMultiplier'],
-            $clamp
-        );
-        $secondary = self::inputMean($ranges['secondaryLossProbability'])
-            * self::expectedClampedProduct(
-                $ranges['lossMagnitudeAnchor'],
-                $ranges['secondaryLossMultiplier'],
-                $clamp
+        $minimum = (float) ($clamp['min'] ?? 1000.0);
+        $maximum = (float) ($clamp['max'] ?? 500000000.0);
+        $relative = (array) ($ranges['modifierRelative'] ?? []);
+        $anchor = (array) ($ranges['lossMagnitudeAnchor'] ?? ['min' => 0.0, 'mode' => 0.0, 'max' => 0.0]);
+        $baseAnchor = (array) ($ranges['baseAnchor'] ?? $anchor);
+        $impact = (array) ($ranges['impactMultiplier'] ?? ['min' => 1.0, 'mode' => 1.0, 'max' => 1.0]);
+        $secondaryMultiplier = (array) ($ranges['secondaryLossMultiplier'] ?? ['min' => 1.0, 'mode' => 1.0, 'max' => 1.0]);
+        $floor = (float) ($ranges['sigmaFloor'] ?? 0.0);
+
+        // CAL-2.6/CAL-3.4: the analytic expectation rebuilds the same sigma-floored component
+        // lognormals the sampler draws and multiplies by the mean of the relative modifier chain,
+        // instead of integrating triangular products the simulation never samples. Rebuilding
+        // (rather than reading a precomputed product) also means a treated anchor flows through.
+        if (isset($ranges['responseRecoveryCost']) && is_array($ranges['responseRecoveryCost'])) {
+            // Since CAL-3.4 primary loss is the sum of downtime and response/recovery cost.
+            // Moment-match that sum exactly as the sampler does: the downtime product is built
+            // without a floor, summed with the response-cost component, and the documented sigma
+            // floor is applied to the sum mean-preservingly.
+            $response = (array) $ranges['responseRecoveryCost'];
+            $downtimeLognormal = self::buildLognormalProduct($anchor, $impact, 0.0);
+            $responseLognormal = QkDistributions::triangularToLognormalParameters(
+                (float) ($response['min'] ?? 1.0),
+                (float) ($response['mode'] ?? 1.0),
+                (float) ($response['max'] ?? 1.0)
             );
-        $value = $primary + $secondary;
+            $primarySum = QkDistributions::sumIndependentLognormals(
+                (float) $downtimeLognormal['mu'],
+                (float) $downtimeLognormal['sigma'],
+                (float) $responseLognormal['mu'],
+                (float) $responseLognormal['sigma']
+            );
+            $primaryBounded = QkDistributions::applySigmaFloor(
+                (float) $primarySum['mu'],
+                min(3.0, (float) $primarySum['sigma']),
+                $floor
+            );
+            $primaryLognormal = ['mu' => $primaryBounded['mu'], 'sigma' => $primaryBounded['sigma']];
+        } else {
+            $primaryLognormal = self::buildLognormalProduct($anchor, $impact, $floor);
+        }
+        $secondaryBase = isset($ranges['secondaryConsequenceCost']) && is_array($ranges['secondaryConsequenceCost'])
+            ? (array) $ranges['secondaryConsequenceCost']
+            : $baseAnchor;
+        $secondaryLognormal = self::buildLognormalProduct($secondaryBase, $secondaryMultiplier, $floor);
+
+        $primary = QkDistributions::clampedLognormalMean(
+            (float) $primaryLognormal['mu'],
+            (float) $primaryLognormal['sigma'],
+            $minimum,
+            $maximum
+        ) * self::relativeChainMean((array) ($relative['primaryLoss'] ?? []));
+
+        $secondaryProbability = self::inputMean(
+            (array) ($ranges['secondaryLossProbability'] ?? ['min' => 0.0, 'mode' => 0.0, 'max' => 0.0])
+        );
+        // The sampler draws a secondary event with probability SLEF and only then samples SLM, so the
+        // expectation is q * E[clamp(SLM)]. Multiplying by q outside the clamp is what makes a zero
+        // secondary probability mean no secondary loss; clamping the product charged the floor even
+        // when q was zero (measured: a 1000 primary with q = 0 returned 2000), so a treatment that
+        // removed consequential loss completely could not be represented (audit D-3).
+        $secondaryExpected = QkDistributions::clamp(
+            QkDistributions::clampedLognormalMean(
+                (float) $secondaryLognormal['mu'],
+                (float) $secondaryLognormal['sigma'],
+                $minimum,
+                $maximum
+            ) * self::relativeChainMean((array) ($relative['secondaryMagnitude'] ?? [])),
+            $minimum,
+            $maximum
+        );
+        $secondary = $secondaryProbability > 0.0 ? $secondaryProbability * $secondaryExpected : 0.0;
+
+        // The sampler clamps each component after the chain, so the analytic value clamps the
+        // product. The residual approximation — E[clamp(X·C)] vs clamp(E[X]·E[C]) — is disclosed.
+        $value = QkDistributions::clamp($primary, $minimum, $maximum) + $secondary;
 
         return is_finite($value) ? $value : 0.0;
+    }
+
+    /**
+     * Mean of the product of the relative modifier distributions in a chain.
+     *
+     * @param array<int,array{min:float,mode:float,max:float}> $chain
+     */
+    private static function relativeChainMean(array $chain): float
+    {
+        $mean = 1.0;
+        foreach ($chain as $distribution) {
+            $mean *= QkDistributions::triangularMean(
+                (float) $distribution['min'],
+                (float) $distribution['mode'],
+                (float) $distribution['max']
+            );
+        }
+
+        return is_finite($mean) && $mean > 0.0 ? $mean : 1.0;
     }
 
     /**
@@ -1594,6 +1806,11 @@ final class FairEngine
                 'currency' => $versionMeta['currency'],
                 'currencySymbol' => $versionMeta['currencySymbol'],
                 'iterations' => $iterations,
+                // Legacy engine identity. It answers a different question from the posterior engine
+                // (annualised exposure, not realised annual totals), so the response states which
+                // one produced the numbers (audit P0-6).
+                'engine' => 'legacy-heuristic',
+                'evidenceStatus' => 'not-applicable',
                 'scenarioCount' => count($results),
                 'calculatedAt' => gmdate('Y-m-d\TH:i:s\Z'),
                 'seedPersisted' => false,
@@ -1644,6 +1861,12 @@ final class FairEngine
                 ),
                 'summary' => $summarySentence,
                 'jointPercentilesNote' => (string) ($templates['noJointPercentiles'] ?? ''),
+                // The legacy figure is a sum of scenario exposures too, so it carries the same
+                // attribution rule (audit P0-7).
+                'attribution' => [
+                    'policy' => (string) ($model->content()['portfolioAttribution']['policy'] ?? ''),
+                    'statement' => (string) ($model->content()['portfolioAttribution']['statement'] ?? ''),
+                ],
                 'sensitivity' => self::sensitivity($model, $profileAnswers, $scenarioAnswers),
             ],
             'scenarios' => $results,

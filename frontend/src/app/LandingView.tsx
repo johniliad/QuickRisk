@@ -14,7 +14,7 @@ import { publicModel } from '@/model';
  *
  * The page used to open with the retention prose, the disclaimer and a single
  * "Start the assessment" button, so a visitor had to read several hundred words and commit
- * to eighteen questions before seeing a number. It now opens with what the tool produces,
+ * to the full questionnaire before seeing a number. It now opens with what the tool produces,
  * a one-line trust strip whose claims open the reference modals, and three ways in ordered
  * by cost — sample, one scenario, all five.
  *
@@ -72,7 +72,7 @@ export function LandingView({
             </span>
             <span className="inline-flex items-center gap-1">
               <FileCheck2 aria-hidden="true" className="size-4" />
-              {version.defaultIterations.toLocaleString('en-GB')} simulations per scenario
+              {version.defaultIterations.toLocaleString('en-GB')} joint simulated years
             </span>
           </p>
         </div>
@@ -125,8 +125,8 @@ export function LandingView({
           The five assessed scenarios
         </h2>
         <p className="m-0 max-w-[48rem] text-muted">
-          Each scenario is asked as two questions: how plausible it is in a typical 12-month period, and how large
-          the financial impact would be if it occurred.
+          Each scenario is asked as two questions: how often it would be attempted or contacted in a typical
+          12-month period before controls, and how long critical operations would be materially degraded if it succeeded.
         </p>
         <ol className="m-0 grid list-none gap-3 p-0 md:grid-cols-2 xl:grid-cols-3">
           {publicModel.scenarios.map((scenario) => (

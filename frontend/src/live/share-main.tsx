@@ -36,7 +36,7 @@ function ShareRoot() {
             </span>
             <span className="grid gap-0.5">
               <span className="text-[1.02rem] font-bold leading-tight">
-                FAIR <span className="text-accent-strong">QuickRisk</span> Live
+                Quick<span className="text-accent-strong">Risk</span> Live
               </span>
               <span className="text-micro font-medium tracking-[0.07em] text-muted">
                 SHARED ASSESSMENT — READ ONLY

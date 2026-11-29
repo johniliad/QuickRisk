@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — server configuration.
+ * QuickRisk — server configuration.
  *
  * This file lives in the non-public includes directory and must never be
  * reachable through Apache. Deployment-specific values (model path, secrets,
@@ -34,12 +34,18 @@ $qkDefaults = [
     'inferenceEnabled' => true,
     // Null resolves relative to the effective modelPath after deployment overrides.
     'inferencePath' => null,
+    // Fail-closed policy for a package that is enabled but invalid, missing or version-mismatched.
+    // 'error' (default) returns 503 MODEL_UNAVAILABLE instead of silently switching to the legacy
+    // engine, whose output is a different quantity (annualised exposure, not realised annual
+    // totals). 'legacy' restores the previous fallback; the choice is then disclosed in
+    // meta.engine and meta.inference, so a client can always tell which quantity it received.
+    'inferenceFallback' => 'error',
 
     // Optional per-request model cache file. Never contains assessment data.
     'modelCacheEnabled' => false,
 
     'application' => [
-        'name' => 'FAIR QuickRisk',
+        'name' => 'QuickRisk',
         // Allowed public origins for the calculation endpoint (scheme + host).
         'allowedOrigins' => [
             'https://quickrisk.iliadis.net',

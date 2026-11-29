@@ -1,4 +1,4 @@
-# FAIR QuickRisk — calculation endpoint directory.
+# QuickRisk — calculation endpoint directory.
 #
 # Only calculate.php may be executed. Everything else here is denied, and the
 # endpoint is POST-only.

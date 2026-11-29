@@ -1,9 +1,9 @@
-# FAIR QuickRisk documentation
+# QuickRisk documentation
 
 | Document | Purpose |
 |---|---|
 | [`DEPLOYMENT_QUICKRISK_LIVE.md`](DEPLOYMENT_QUICKRISK_LIVE.md) | **First-time runbook for the whole application**, including MySQL, the Live/Decision Lab configuration file and the Live/Decision Lab acceptance checks. |
-| [`MODEL_DOCUMENTATION_FAIR-QK-2.0.md`](MODEL_DOCUMENTATION_FAIR-QK-2.0.md) | **Active model.** Evidence roles, Bayesian reference-class posterior, annual event simulation, optional evidence, dependence, diagnostics, validation gates and known gaps. |
+| [`MODEL_DOCUMENTATION_FAIR-QK-2.0.md`](MODEL_DOCUMENTATION_FAIR-QK-2.0.md) | **Active model.** Evidence roles, Bayesian reference-class posterior, scenario-rate normalisation and mean-preserving unknown-answer handling, CAL-3.4 loss-component decomposition, per-event secondary loss, annual event simulation, optional evidence, dependence, diagnostics, validation gates and known gaps. |
 | [`MODEL_DOCUMENTATION_FAIR-QK-1.3.md`](MODEL_DOCUMENTATION_FAIR-QK-1.3.md) | Historical model documentation for the superseded 1.3 release and its legacy fallback semantics. |
 | [`SECURITY_AND_PRIVACY.md`](SECURITY_AND_PRIVACY.md) | Threat model, implemented controls, defence in depth, test coverage, residual risks. |
 
@@ -20,13 +20,13 @@ the `requirements/` directory. That directory is deliberately kept outside versi
 | Document | Purpose |
 |---|---|
 | `DEPLOYMENT_FIRST_TIME.md` | Complete first-time deployment plan: prerequisites, database and migrations, configuration, publish, Apache, verification, go-live, rollback. |
-| `QUICKRISK_LIVE.md` | QuickRisk Live: methodology v1.0, architecture, data model, API reference, security and privacy semantics. |
+| `QUICKRISK_LIVE.md` | QuickRisk Live: methodology v1.1, architecture, data model, API reference, security and privacy semantics. |
 | `QUICKRISK_DECISION_LAB.md` | Decision Lab and Board Risk Pack: paired treatment model, decision rules, API, persistence, tests, status. |
 | `AUDIT_RESPONSE_FAIR-QK-1.1.md` | The independent audit's findings, the correction made for each one, and the evidence that pins it. |
-| `ZERO_RETENTION_PROOF.md` | Evidence that assessment data is never persisted, plus the manual exit test. |
+| `MODEL_SCIENTIFIC_AUDIT_2026-11.md` | Whole-model review (November 2026): verified numerical checks, FAIR conformance map, severity-ranked findings (P0/P1/P2) with measured evidence, required mathematics, and a file-by-file implementation checklist with signatures, line targets and imports. |
+| `ENGINE_SOUNDNESS_PROGRAMME.md` | Execution packaging of that audit: three versioned releases (R1 diagnostics, R2 factors, R3 identification), the four owner decisions they need, per-release acceptance tests, version bumps and rollback. |
+| `ZERO_RETENTION_PROOF.md` | Evidence that questionnaire assessment data is never persisted, plus the manual exit test. |
 | `RELEASE_CHECKLIST.md` | The release gate, with how each item is verified and where results are recorded. |
-| `APPLICATION_LOGIC_REVIEW_A.md` | Dated whole-application logic review: confirmed defects, integrity weakness, incomplete workflows, evidence and severity. |
-| `APPLICATION_LOGIC_REMEDIATION_PLAN.md` | Phased implementation plan for the review findings, with acceptance criteria, tests and handoff prompts. |
 
 The directory also holds the product requirements, the module development plans, the disclaimer
 improvement plan and `REFACTOR_SPEC.md` (the UX and decision-engine refactoring specification). Those
@@ -57,7 +57,8 @@ php tools/benchmark.php                 # performance and memory
 php tools/generate-baseline.php         # regenerate the regression baseline (deliberate)
 
 # Offline posterior calibration (Python standard library only)
-python calibration/run.py --evidence calibration/evidence --output fairquickmodel/inference --allow-activation
+python calibration/run.py --evidence calibration/evidence --output fairquickmodel/inference \
+  --draw-count 2000 --seed 20261124 --allow-activation
 
 # Run the questionnaire and calculation API locally (see the local-runner limits below)
 node tools/serve-local.mjs              # then open http://127.0.0.1:8000/

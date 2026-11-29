@@ -3,7 +3,7 @@
 declare(strict_types=1);
 
 /**
- * FAIR QuickRisk — render the deployed Apache policy.
+ * QuickRisk — render the deployed Apache policy.
  *
  * Usage:
  *   php tools/render-apache-policy.php --out PATH [--secret-file PATH] [--append PATH]...
@@ -115,7 +115,7 @@ exit(0);
 function qk_render_usage(): void
 {
     fwrite(STDOUT, <<<'TXT'
-FAIR QuickRisk — render the deployed Apache policy.
+QuickRisk — render the deployed Apache policy.
 
   php tools/render-apache-policy.php --out PATH [--web-root PATH] [--secret-file PATH] [--append PATH]...
   php tools/render-apache-policy.php --check [--web-root PATH] [--secret-file PATH]
@@ -540,6 +540,79 @@ function qk_render_style_hashes(string $policy, ?string $webRoot, string $root):
 }
 
 /**
+ * Returns the text of every `<style>` element in a document, by scanning once.
+ *
+ * The previous implementation used `'#<style\b[^>]*>(.*?)</style>#is'`, which stops at the first
+ * `>` anywhere inside the start tag: an attribute value containing `>` truncated the match, so the
+ * policy hashed the wrong text and the browser then refused the page's own styles. CodeQL reports
+ * this pattern class as "Bad HTML filtering regexp" in its JavaScript query; the defect and the
+ * remedy are the same in PHP, so the renderer scans instead of pattern-matching markup.
+ *
+ * The scanner requires a tag-name boundary (`<stylesheet>` is not `<style>`), honours both quote
+ * styles while looking for the end of the start tag, allows whitespace before the closing `>`, and
+ * treats the first `</style` as the end of the block, which matches HTML's non-nesting rule.
+ *
+ * @return array<int,string>
+ */
+function qk_html_style_blocks(string $html): array
+{
+    $blocks = [];
+    $length = strlen($html);
+    $index = 0;
+
+    while ($index < $length) {
+        $open = stripos($html, '<style', $index);
+        if ($open === false) {
+            break;
+        }
+        $afterName = $open + 6;
+        if ($afterName < $length && preg_match('/[A-Za-z0-9:-]/', substr($html, $afterName, 1)) === 1) {
+            $index = $afterName;
+            continue;
+        }
+
+        $cursor = $afterName;
+        $quote = '';
+        $startTagEnd = null;
+        while ($cursor < $length) {
+            $character = substr($html, $cursor, 1);
+            if ($quote !== '') {
+                if ($character === $quote) {
+                    $quote = '';
+                }
+            } elseif ($character === '"' || $character === "'") {
+                $quote = $character;
+            } elseif ($character === '>') {
+                $startTagEnd = $cursor;
+                break;
+            }
+            $cursor++;
+        }
+        if ($startTagEnd === null) {
+            break;
+        }
+
+        $close = stripos($html, '</style', $startTagEnd + 1);
+        if ($close === false) {
+            break;
+        }
+        $closeTag = $close + 7;
+        while ($closeTag < $length && ctype_space(substr($html, $closeTag, 1))) {
+            $closeTag++;
+        }
+        if ($closeTag >= $length || substr($html, $closeTag, 1) !== '>') {
+            $index = $close + 7;
+            continue;
+        }
+
+        $blocks[] = substr($html, $startTagEnd + 1, $close - ($startTagEnd + 1));
+        $index = $closeTag + 1;
+    }
+
+    return $blocks;
+}
+
+/**
  * Collects sha256 hashes of the inline <style> blocks of the published documents.
  *
  * @return array<int,string>
@@ -586,8 +659,8 @@ function qk_render_collect_style_hashes(?string $webRoot, string $root): array
         if ($html === '') {
             continue;
         }
-        if (preg_match_all('#<style\b[^>]*>(.*?)</style>#is', $html, $blocks) > 0) {
-            foreach ($blocks[1] as $css) {
+        if (($blocks = qk_html_style_blocks($html)) !== []) {
+            foreach ($blocks as $css) {
                 // The HTML parser normalises CRLF to LF before the browser hashes an inline
                 // style block, so the digest must be taken over the normalised text. This also
                 // makes the value independent of the line endings in the repository.

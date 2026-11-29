@@ -16,11 +16,15 @@ SCENARIOS = ("S1", "S2", "S3", "S4", "S5")
 CLASSES = ("micro", "small", "medium", "large", "large_enterprise", "unknown")
 
 CLASS_MAP = {
-    "LT10M": "micro",
-    "10_50M": "small",
-    "50_250M": "medium",
-    "250M_1B": "large",
-    "GT1B": "large_enterprise",
+    # CAL-3.0: the reference class is selected by employee count, because that is how the DSIT
+    # Cyber Security Breaches Survey reports prevalence. QP1 (annual revenue) is economic scale and
+    # the fallback disruption-cost anchor only; mapping revenue to a headcount class was an
+    # unstated crosswalk (audit P0-1).
+    "MICRO_1_9": "micro",
+    "SMALL_10_49": "small",
+    "MEDIUM_50_249": "medium",
+    "LARGE_250_999": "large",
+    "VERY_LARGE_1000_PLUS": "large_enterprise",
     "UNKNOWN": "unknown",
 }
 
@@ -170,6 +174,10 @@ def build_reference_classes(evidence: dict) -> dict:
             severity = {
                 "mu": mu, "sigma": sigma, "median": math.exp(mu), "mean": mean_eur,
                 "sourceCurrency": "USD", "sourceMean": float(ibm["averageBreachCost"]),
+                # The fit is expressed in EUR, so the conversion that produced it travels with it.
+                # Without it a validator comparing a EUR mu against source-currency quantiles
+                # measures the exchange rate instead of the fit (audit D-10).
+                "fxToEur": usd_eur,
                 "classification": "externally-evidenced mean; weak-prior shape",
             }
             severity_mean_offset = 0.0
@@ -182,6 +190,7 @@ def build_reference_classes(evidence: dict) -> dict:
                 "median": fitted["median"] * gbp_eur,
                 "mean": fitted["mean"] * gbp_eur,
                 "sourceCurrency": "GBP",
+                "fxToEur": gbp_eur,
                 "classification": "externally-evidenced quantiles; fitted lognormal",
                 "squaredLogError": fitted["squaredLogError"],
                 "fittedQuantiles": fitted["fittedQuantiles"],
@@ -190,7 +199,7 @@ def build_reference_classes(evidence: dict) -> dict:
             severity_offset_sigma = 0.55 if name == "large" else 0.35
 
         classes[name] = {
-            "qp1Codes": [code for code, mapped in CLASS_MAP.items() if mapped == name],
+            "qp9Codes": [code for code, mapped in CLASS_MAP.items() if mapped == name],
             "prevalence": {
                 **prevalence_beta,
                 "sourceId": "dsit-csbs-2025-2026",
@@ -219,13 +228,24 @@ def build_reference_classes(evidence: dict) -> dict:
         "scenarioFrequencyLogSigma": 0.30,
         "scenarioSeverityLogSigma": 0.25,
         "scenarioMaterialityLogitSigma": 0.30,
+        # CAL-2.6: dispersion of the secondary-loss event probability in logit space. The declared
+        # minimum/maximum of each scenarioScaling.secondaryLossProbability band is a genuine
+        # uncertainty statement, but the runtime previously used only the band mode, so the band
+        # contributed no uncertainty at all. 0.35 is an elicited assumption (not estimated); with
+        # the -sigma^2/2 correction the median is preserved, so it widens the consequential-loss
+        # distribution without moving its expected frequency.
+        "scenarioSecondaryLogitSigma": 0.35,
         "questionnaireModel": {
             "classification": "elicitation-assumption; sensitivity-required",
             "frequencyLogSigma": 0.45,
             "impactLogSigma": 0.35,
+            # CAL-2.5: frequency factors are derived from the evidence-anchored legacy frequency
+            # bands (parameters.frequency.bands band means normalised to POSSIBLE = 1.00) rather
+            # than re-typed: 0.099979 / 0.299938 / 1.000000 / 2.499688 / 5.999584. The previous
+            # 6.01 was a transcription error (the measured ratio is 5.999584).
             "frequencyFactors": {
-                "VERY_UNLIKELY": 0.10, "UNLIKELY": 0.30, "POSSIBLE": 1.00,
-                "LIKELY": 3.00, "VERY_LIKELY": 10.00, "UNKNOWN": 1.00,
+                "VERY_UNLIKELY": 0.099979, "UNLIKELY": 0.299938, "POSSIBLE": 1.00,
+                "LIKELY": 2.499688, "VERY_LIKELY": 5.999584, "UNKNOWN": 1.00,
             },
             "impactFactors": {
                 "MINOR": 0.30, "MODERATE": 0.65, "SIGNIFICANT": 1.00,
@@ -243,14 +263,12 @@ def build_reference_classes(evidence: dict) -> dict:
                     "STRONG": 0.70, "VERY_STRONG": 0.50, "UNKNOWN": 1.00,
                 }
             },
+            # CAL-2.4: QP4 (sensitive information) is routed to the secondary-loss event
+            # probability (SLEF) only, not to severity. It is no longer a severity factor.
             "profileSeverityFactors": {
                 "QP2": {
                     "LOW": 0.60, "MODERATE": 0.80, "HIGH": 1.00,
                     "VERY_HIGH": 1.30, "EXTREME": 1.60, "UNKNOWN": 1.00,
-                },
-                "QP4": {
-                    "LIMITED": 0.50, "MODERATE": 0.75, "SIGNIFICANT": 1.00,
-                    "VERY_SIGNIFICANT": 1.35, "CRITICAL": 1.70, "UNKNOWN": 1.00,
                 },
                 "QP6": {
                     "VERY_LOW": 1.50, "LOW": 1.25, "MODERATE": 1.00,
@@ -263,7 +281,10 @@ def build_reference_classes(evidence: dict) -> dict:
                     "VERY_HIGH": 1.35, "EXTREME": 1.70, "UNKNOWN": 1.00,
                 }
             },
-            "qp8Elasticity": 0.25,
+            # CAL-3.3: the elasticity mechanism remains versioned for compatibility, but the
+            # published value is 1.0. The elicited daily-cost anchor therefore enters linearly
+            # and no hidden shrinkage toward the reference cost is applied.
+            "qp8Elasticity": 1.0,
             "qp8ReferenceDailyCostEUR": 200000.0,
         },
     }
@@ -288,9 +309,25 @@ def _dirichlet(rng: random.Random, alpha: list[float]) -> list[float]:
     return [value / total for value in draws]
 
 
-def sample_joint_posterior(model: dict, draw_count: int, rng: random.Random) -> dict:
+def sample_joint_posterior(
+    model: dict,
+    draw_count: int,
+    rng: random.Random,
+    secondary_rng: random.Random | None = None,
+) -> dict:
+    """Samples the joint posterior, including per-scenario secondary-loss dispersion.
+
+    `secondary_rng` is a *separate* stream for the secondary-loss logit offsets. Keeping it
+    separate is deliberate: appending draws to the main stream would shift every subsequent
+    particle, so a calibration change that only adds SLEF dispersion would also silently replace
+    every frequency, materiality and severity value in the package. With an independent stream the
+    existing particles stay byte-identical and the new field is the only change.
+    """
     if draw_count < 100:
         raise ValueError("At least 100 joint posterior draws are required")
+    if secondary_rng is None:
+        secondary_rng = random.Random(0x5EC0)
+    secondary_sigma = float(model.get("scenarioSecondaryLogitSigma", 0.35))
     output: dict[str, list[dict]] = {}
     alpha = [float(value) for value in model["scenarioWeightPrior"]["alpha"]]
     for name, reference in model["classes"].items():
@@ -303,12 +340,19 @@ def sample_joint_posterior(model: dict, draw_count: int, rng: random.Random) -> 
         for _ in range(draw_count):
             p_attack = rng.betavariate(prevalence["alpha"], prevalence["beta"])
             p_material = rng.betavariate(material["alpha"], material["beta"])
+            # Retired pricing fields (audit D-12). The runtime never prices these draws — the
+            # magnitude chain is built from the questionnaire anchor and the impact band — so the
+            # payload no longer carries them. The calls are still consumed, in their original order,
+            # because removing them would shift every subsequent draw and silently re-identify every
+            # rate, weight and offset in the package.
+            _retired = (
+                severity_mu + rng.gauss(0.0, float(reference["severityOffsetSigma"])),
+                severity_sigma * math.exp(rng.gauss(0.0, 0.08)),
+                rng.betavariate(share["alpha"], share["beta"]),
+            )
             draws.append({
                 "attackRate": -math.log(max(1.0e-12, 1.0 - p_attack)),
                 "materialProbability": min(0.995, max(0.005, p_material)),
-                "severityMu": severity_mu + rng.gauss(0.0, float(reference["severityOffsetSigma"])),
-                "severitySigma": min(3.0, max(0.05, severity_sigma * math.exp(rng.gauss(0.0, 0.08)))),
-                "primaryShare": min(0.995, max(0.005, rng.betavariate(share["alpha"], share["beta"]))),
                 "scenarioWeights": _dirichlet(rng, alpha),
                 "scenarioFrequencyLogOffsets": [
                     rng.gauss(0.0, model["scenarioFrequencyLogSigma"]) for _ in SCENARIOS
@@ -318,6 +362,12 @@ def sample_joint_posterior(model: dict, draw_count: int, rng: random.Random) -> 
                 ],
                 "scenarioMaterialityLogitOffsets": [
                     rng.gauss(0.0, model["scenarioMaterialityLogitSigma"]) for _ in SCENARIOS
+                ],
+                # CAL-2.6: per-scenario dispersion of the secondary-loss event probability. The
+                # runtime maps this to q_s = logistic(logit(q_base) + offset - sigma^2/2), so the
+                # declared probability band contributes uncertainty per particle instead of a mode.
+                "scenarioSecondaryLogitOffsets": [
+                    secondary_rng.gauss(0.0, secondary_sigma) for _ in SCENARIOS
                 ],
             })
         output[name] = draws

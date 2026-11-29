@@ -1,6 +1,6 @@
 {
-  "schemaVersion": "1.0.0",
-  "packageVersion": "EVID-QK-2.0.0",
+  "schemaVersion": "1.1.0",
+  "packageVersion": "EVID-QK-2.1.0",
   "generatedAt": "2026-11-24T00:00:00Z",
   "sources": [
     {
@@ -44,5 +44,7 @@
     "allowSynthetic": false,
     "requireValidationReport": true,
     "requireNonEmptySourceRoles": true
-  }
+  },
+  "metadataSchema": "EM-1.0",
+  "note": "Evidence files carry machine-readable EM-1.0 sampling, conditioning, weighting, detection, employee-band, window, currency and transportability metadata."
 }

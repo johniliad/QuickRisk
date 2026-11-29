@@ -183,21 +183,51 @@ function qk_decision_treatment_selection($entry, array $appConfig): array
     $codes = array_values(array_unique($codes));
     sort($codes, SORT_STRING);
 
-    $frequency = null;
-    $magnitude = null;
-    if (isset($definition['causalEffects']['frequency'])) {
-        $frequency = qk_decision_effect($definition['causalEffects']['frequency'], 'The frequency effect');
-    }
-    if (isset($definition['causalEffects']['magnitude'])) {
-        $magnitude = qk_decision_effect($definition['causalEffects']['magnitude'], 'The magnitude effect');
-    }
-    if ($frequency === null && $magnitude === null) {
+    $effectInput = (array) ($definition['causalEffects'] ?? []);
+    if (isset($effectInput['magnitude']) && isset($effectInput['primaryMagnitude'])) {
         throw new QkLiveHttpError(
             422,
             'VALIDATION_ERROR',
-            'A custom treatment must state whether it affects event frequency, loss magnitude or both.'
+            'Use either the legacy magnitude lever or primaryMagnitude, never both.'
         );
     }
+
+    $componentEffects = [
+        'frequency' => null,
+        'primaryMagnitude' => null,
+        'secondaryProbability' => null,
+        'secondaryMagnitude' => null,
+    ];
+    $labels = [
+        'frequency' => 'The frequency effect',
+        'primaryMagnitude' => 'The primary magnitude effect',
+        'secondaryProbability' => 'The secondary probability effect',
+        'secondaryMagnitude' => 'The secondary magnitude effect',
+    ];
+    foreach ($componentEffects as $lever => $_) {
+        $raw = $effectInput[$lever] ?? null;
+        if ($lever === 'primaryMagnitude' && $raw === null) {
+            // Compatibility mapping: the original curated/custom `magnitude` vocabulary meant the
+            // loss-magnitude driver. It is now interpreted once as primary operational magnitude.
+            $raw = $effectInput['magnitude'] ?? null;
+        }
+        if ($raw !== null) {
+            $componentEffects[$lever] = qk_decision_effect($raw, $labels[$lever]);
+        }
+    }
+    if (!in_array(true, array_map(static fn ($value): bool => is_array($value), $componentEffects), true)) {
+        throw new QkLiveHttpError(
+            422,
+            'VALIDATION_ERROR',
+            'A custom treatment must state at least one component lever: frequency, primary magnitude, secondary probability or secondary magnitude.'
+        );
+    }
+
+    // Existing clients still receive `magnitude`; server-side it is only an alias of
+    // primaryMagnitude and is never applied as a second effect.
+    $causalEffects = $componentEffects;
+    $causalEffects['magnitude'] = $componentEffects['primaryMagnitude'];
+    $frequency = $componentEffects['frequency'];
 
     $delay = (int) qk_decision_number(
         $definition['implementationDelayDays'] ?? 0,
@@ -215,7 +245,7 @@ function qk_decision_treatment_selection($entry, array $appConfig): array
         'shortDescription' => $description,
         'businessOutcome' => $businessOutcome,
         'applicableScenarios' => $codes,
-        'causalEffects' => ['frequency' => $frequency, 'magnitude' => $magnitude],
+        'causalEffects' => $causalEffects,
         'implementationDelayDays' => $delay,
         'initialCost' => $initial,
         'annualOperatingCost' => $annual,
@@ -233,7 +263,7 @@ function qk_decision_treatment_selection($entry, array $appConfig): array
         'shortDescription' => $description,
         'businessOutcome' => $businessOutcome,
         'applicableScenarios' => $codes,
-        'causalEffects' => ['frequency' => $frequency, 'magnitude' => $magnitude],
+        'causalEffects' => $causalEffects,
         'implementationDelayDays' => $delay,
         'initialCost' => ['amount' => $initial, 'currency' => 'EUR'],
         'annualOperatingCost' => ['amount' => $annual, 'currency' => 'EUR'],
@@ -246,6 +276,41 @@ function qk_decision_treatment_selection($entry, array $appConfig): array
         'reviewedAt' => '',
         'reviewOwner' => '',
         'evidenceReference' => QK_DECISION_EVIDENCE_LEVELS[$evidence]['label'] . ': ' . $assumptionNote,
+        'evidenceDetails' => [
+            'schemaVersion' => 'TE-1.0',
+            'effectEvidenceStatus' => 'user-declared-' . $evidence,
+            'quantitativeEffectMeasured' => in_array($evidence, ['measured_internal', 'validated_benchmark'], true),
+            'declaredEvidenceQuality' => $evidence,
+            'mechanismGroup' => $mechanism,
+            'effectDirection' => 'relative reduction in the mapped causal component',
+            'sourceReference' => QK_DECISION_EVIDENCE_LEVELS[$evidence]['label'] . ': ' . $assumptionNote,
+            'componentMapping' => array_intersect_key([
+                'frequency' => [
+                    'modelComponent' => 'material-loss-event frequency / susceptibility lever',
+                    'effectUnits' => 'relative fractional reduction',
+                    'appliesToScenarios' => $codes,
+                ],
+                'primaryMagnitude' => [
+                    'modelComponent' => 'primary operational loss magnitude per material event',
+                    'effectUnits' => 'relative fractional reduction',
+                    'appliesToScenarios' => $codes,
+                ],
+                'secondaryProbability' => [
+                    'modelComponent' => 'probability of secondary consequences given a material event',
+                    'effectUnits' => 'relative fractional reduction',
+                    'appliesToScenarios' => $codes,
+                ],
+                'secondaryMagnitude' => [
+                    'modelComponent' => 'secondary-consequence magnitude per secondary-loss event',
+                    'effectUnits' => 'relative fractional reduction',
+                    'appliesToScenarios' => $codes,
+                ],
+            ], array_filter($componentEffects, static fn ($value): bool => is_array($value))),
+            'transportabilityLimitations' => [
+                'The declaring user is responsible for the evidence quality classification and source note.',
+                'Effect realisation depends on implementation coverage, configuration quality and operating maturity.',
+            ],
+        ],
         'origin' => 'custom',
         'enabled' => true,
     ];

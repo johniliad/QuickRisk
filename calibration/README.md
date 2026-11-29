@@ -32,7 +32,9 @@ The output is deterministic for the same evidence, code, draw count and seed. It
 - `posterior-<class>.json` — one compact joint-draw file per size class;
 - `treatment-posteriors.json` — assumption-only treatment draws;
 - `calibration-report.json` — gate results, diagnostics, source list and known gap;
-- `manifest.json` — versions, activation state and SHA-256 hashes.
+- `manifest.json` — versions, activation state and SHA-256 hashes;
+- `../fairquickmodel/evidence-atlas.json` — public machine-checkable source/provenance atlas (`EA-1.0`),
+  written beside the public model files rather than inside the server-only inference package.
 
 `--allow-activation` returns a non-zero exit status if any activation gate fails. A package with
 `synthetic=true` can never activate.
@@ -42,20 +44,38 @@ The output is deterministic for the same evidence, code, draw count and seed. It
 - Organisation-size attack probability follows a Beta posterior with capped survey effective
   sample size to retain transportability.
 - Material-loss probability follows a Beta posterior derived from published non-zero-cost bases.
-- Positive severity is a fitted lognormal for DSIT classes. The `GT1B` class uses the IBM mean and
-  a declared weak-prior sigma. The `250M_1B` class applies a declared +0.5 log offset to the DSIT
-  medium/large fit.
+- Positive severity is fitted as a lognormal for DSIT classes. The `GT1B` class uses the IBM mean
+  and a declared weak-prior sigma. The `250M_1B` class applies a declared +0.5 log offset to the
+  DSIT medium/large fit. Since CAL-2.1 these quantiles are a **sensitivity dimension only**: the
+  engines do not use them as the absolute per-event loss scale, because the DSIT measure is the
+  perceived cost of the most disruptive incident rather than the magnitude of a material loss event.
+  Since CAL-3.4, runtime primary loss is the sum of downtime cost (QP8 daily anchor × scenario
+  full-disruption-equivalent duration) and directly elicited response/recovery cost (QP10); secondary
+  loss combines the Bernoulli secondary-loss probability with directly elicited QP11 consequence cost,
+  scenario-scaled and moment-matched. Unknown cost answers use disclosed organisation-size fallbacks.
+  Since CAL-3.3 the anchor enters linearly (`qp8Elasticity = 1.0`), and `sampling.lossMagnitudeSigmaFloor`
+  bounds the severity spread.
 - Scenario weights use a weak Dirichlet prior.
-- Shared draws carry attack rate, materiality, severity, primary share, scenario weights and
-  scenario-specific offsets, preserving correlation.
-- Questionnaire multipliers are labelled `elicitation-assumption`.
-- Treatment effects are Beta draws fitted to the curated three-point ranges and remain
-  assumption-only.
+- Since CAL-2.5 the runtime divides each scenario's rate by the draw's own answer-free denominator
+  (`Σ w·scale·exp(offset)·POSSIBLE`). Neutral answers reproduce the reference portfolio rate exactly;
+  a non-neutral answer changes its own scenario numerator without redistributing loss across other
+  scenarios, so the portfolio total deliberately moves. The likelihood factors are the measured band
+  ratios `0.099979 / 0.299938 / 1 / 2.499688 / 5.999584`, and the package exports
+  `scenarioFrequencyLogSigma` so the runtime can widen an Unknown answer without moving its mean.
+- Treatment effects are Beta-PERT draws on the declared support (`beta-pert-on-declared-support`),
+  so every draw stays inside the three-point range the analyst stated.
+- Shared draws carry the organisation attack rate, materiality, scenario weights and scenario-specific
+  frequency, severity, materiality and secondary-probability offsets, preserving the documented joint
+  structure. Retired pricing fields such as `primaryShare`, `severityMu` and `severitySigma` are not
+  exported as active draw fields because the runtime prices the CAL-3.4 decomposed loss components.
+- Questionnaire multipliers and treatment effects are labelled `elicitation-assumption` and remain
+  assumption-only; treatment effects are the Beta-PERT draws described above.
 
 ## Validation
 
 `calibration/tests/test_model.py` checks the source model, lognormal recovery, joint draw
-structure, interval coverage and exported hashes:
+structure, interval coverage and exported hashes. `calibration/tests/test_evidence_atlas.py` checks
+that the public atlas hashes the exact evidence files and that its payload digest reproduces:
 
 ```bash
 python -m unittest discover -s calibration/tests -v
@@ -63,7 +83,9 @@ python -m unittest discover -s calibration/tests -v
 
 The validation report includes:
 
-1. positive-severity quantile absolute-log-error and calibration-error checks;
+1. positive-severity quantile absolute-log-error and calibration-error checks (these validate the
+   package's severity prior, which since CAL-2.1 is a sensitivity dimension rather than the engines'
+   per-event magnitude);
 2. a temporal prevalence holdout from the prior DSIT wave;
 3. source-role and activation checks;
 4. joint-draw structural assertions performed by the PHP repository.

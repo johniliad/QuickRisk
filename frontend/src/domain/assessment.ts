@@ -173,7 +173,7 @@ export function isQuestionnaireComplete(
  * One forward-looking sentence at the two boundaries a visitor can feel: the end of the
  * organisation profile and the end of the last scenario.
  *
- * The questionnaire is eighteen questions long, and nothing in the old progress bar said
+ * The questionnaire is a multi-step flow, and nothing in the old progress bar said
  * where the sections ended. The milestone is derived from the same step list the
  * questionnaire renders, so it cannot point at a boundary that does not exist.
  */

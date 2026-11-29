@@ -45,5 +45,28 @@
     "Headline percentages may describe breaches among analysed cases, not organisations experiencing an event in a year.",
     "Scenario mappings to the QuickRisk five-scenario taxonomy are not one-to-one.",
     "No scenario weight is activated from this source until an explicit table and mapping are transcribed."
-  ]
+  ],
+  "evidenceMetadata": {
+    "schemaVersion": "EM-1.0",
+    "samplingUnit": "analysed incident or breach case",
+    "conditioningPopulation": "cases contributed by participating organisations; not an organisation exposure sample",
+    "weighting": "not probability-weighted to organisations at risk",
+    "detectionBasis": "cases detected and contributed to DBIR participants",
+    "employeeBandDefinition": "not available in a form mapping to QuickRisk employee classes",
+    "observationWindow": "2024-11-01/2025-10-31",
+    "currency": "not used",
+    "sourceLocators": [
+      {
+        "use": "scenario-composition context",
+        "locator": "DBIR incident-pattern narratives and figures; no exact activated numeric proportions",
+        "machineReadable": false
+      }
+    ],
+    "transportabilityLimitations": [
+      "case denominator is not organisation-year denominator",
+      "contributor selection is not random",
+      "QuickRisk scenarios are not one-to-one DBIR patterns"
+    ],
+    "effectMeasurementBasis": "not a treatment-effect source"
+  }
 }

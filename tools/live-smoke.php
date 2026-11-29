@@ -40,15 +40,18 @@ $state = [
 ];
 
 $result = [
-    'telemetryScore' => 100.0,
+    'telemetryScore' => 71.96,
     'mitigationFactor' => 1.0,
-    'socMultiplier' => 4.0,
-    'realTimeRisk' => 100,
-    'riskBand' => 'Critical',
+    'socMultiplier' => 3.16,
+    'realTimeRisk' => 72,
+    'riskBand' => 'High',
     'baselineEal' => 125000.0,
-    'realTimeEal' => 500000.0,
-    'methodologyVersion' => '1.0',
-    'trace' => ['stage' => 'compromise', 'cappedTelemetry' => 100.0],
+    'realTimeEal' => 32465.75,
+    'baselineShortHorizonExposure' => 10273.97,
+    'shortHorizonExposure' => 32465.75,
+    'shortHorizonDays' => 30,
+    'methodologyVersion' => '1.1',
+    'trace' => ['stage' => 'compromise', 'cappedTelemetry' => 71.96],
 ];
 
 $payload = [
@@ -56,7 +59,7 @@ $payload = [
     'scenarioId' => 'S1',
     'scenarioName' => 'Ransomware',
     'baselineEal' => 125000.0,
-    'baselineSource' => ['modelId' => 'FAIR-QK-2.0', 'modelVersion' => '2.0.0'],
+    'baselineSource' => ['modelId' => 'FAIR-QK-2.0', 'modelVersion' => '2.5.0'],
     'inputState' => $state,
     'riskResult' => $result,
     'timeline' => [[
@@ -66,7 +69,7 @@ $payload = [
         'state' => $state,
         'result' => $result,
     ]],
-    'methodologyVersion' => '1.0',
+    'methodologyVersion' => '1.1',
 ];
 
 $scenarios = [[
@@ -81,7 +84,7 @@ $scenarios = [[
     'executive_summary_template' => 'Simulated ransomware sequence.',
 ]];
 
-$repository = new QkLiveArrayRepository($scenarios, ['1.0']);
+$repository = new QkLiveArrayRepository($scenarios, ['1.1']);
 $server = [
     'REQUEST_METHOD' => 'POST',
     'HTTP_HOST' => 'localhost:8080',
@@ -125,7 +128,7 @@ $ok(count($list['payload']['data']) === 1, 'The assessment must appear in the hi
 $step('read assessment');
 $detail = qk_live_handle_get_assessment($request, $config, $repository, $cookies, $publicId);
 $ok(
-    $detail['payload']['data']['realTimeRisk'] === 100 && $detail['payload']['data']['realTimeEal'] === 500000.0,
+    $detail['payload']['data']['realTimeRisk'] === 72 && $detail['payload']['data']['realTimeEal'] === 32465.75,
     'The stored result must be returned unchanged'
 );
 
@@ -137,7 +140,7 @@ $ok(str_contains($shareUrl, '/live/share/') && strlen($token) === 64, 'The share
 
 $step('read share link without a session');
 $shared = qk_live_handle_shared($server, $config, $repository, $token);
-$ok($shared['payload']['data']['realTimeRisk'] === 100, 'The public view must show the stored result');
+$ok($shared['payload']['data']['realTimeRisk'] === 72, 'The public view must show the stored result');
 
 $step('revoke share link');
 qk_live_handle_revoke_share($request, $config, $repository, $cookies, $publicId);

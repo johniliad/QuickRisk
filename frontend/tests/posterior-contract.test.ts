@@ -20,6 +20,27 @@ describe('posterior response contract', () => {
     expect(parsed.portfolio.thresholdIntervals).toBeDefined();
   });
 
+  it('accepts cost-input review warnings as non-calculation-changing review metadata', () => {
+    const withWarnings = JSON.parse(JSON.stringify(fixture)) as {
+      portfolio: { inputQualityWarnings?: unknown[] };
+    };
+    withWarnings.portfolio.inputQualityWarnings = [
+      {
+        code: 'response-cost-much-higher-than-daily-disruption',
+        severity: 'review',
+        questionCodes: ['QP8', 'QP10'],
+        observedRatio: 120,
+        threshold: 100,
+        basis: 'heuristic-consistency-check-not-validation-error',
+        affectsCalculation: false,
+        message: 'Check whether downtime or secondary consequences were included in response cost.',
+      },
+    ];
+    const parsed = calculationResponseSchema.parse(withWarnings);
+    expect(parsed.portfolio.inputQualityWarnings).toHaveLength(1);
+    expect(parsed.portfolio.inputQualityWarnings?.[0]?.affectsCalculation).toBe(false);
+  });
+
   it('marks every scenario input as a posterior and carries diagnostics', () => {
     const parsed = calculationResponseSchema.parse(fixture);
     for (const scenario of parsed.scenarios) {

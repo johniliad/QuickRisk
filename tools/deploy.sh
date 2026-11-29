@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 #
-# FAIR QuickRisk — deployment script for the Linux/Apache/PHP host.
+# QuickRisk — deployment script for the Linux/Apache/PHP host.
 #
 # Usage:
 #   ./tools/deploy.sh                 # deploy model + application
@@ -36,7 +36,7 @@ for argument in "$@"; do
   esac
 done
 
-echo "FAIR QuickRisk deployment"
+echo "QuickRisk deployment"
 echo "  repository: $REPOSITORY_ROOT"
 echo "  model:      $MODEL_DIR"
 echo "  web:        $WEB_DIR"
